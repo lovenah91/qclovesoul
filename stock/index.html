@@ -454,7 +454,10 @@ function balData(){
   const spend=pt.goods+pt.mkt+pt.exp;
   const grp={team:{n:0,amt:0,cost:0},sell:{n:0,amt:0,cost:0},free:{n:0,amt:0,cost:0}};
   sls.forEach(s=>{const k=FREE.includes(s.channel)?'free':S.tiers.find(t=>t.id===s.tier)?.kind;const g=grp[k];if(!g)return;g.n+=s.items.reduce((x,i)=>x+i.qty,0);g.amt+=amt(s);g.cost+=cost(s)});
-  return{a,b,lbl,pt,ch,who,sale,scost,unpaid,spend,amt,grp};
+  const pp={};const gp=id=>pp[id]||(pp[id]={in:0,gin:0,out:0,gout:0});
+  pus.forEach(p=>{p.items.forEach(i=>{const r=gp(i.pid);r.in+=num(i.qty);r.gin+=num(i.gift)});(p.gifts||[]).forEach(x=>{if(x.pid)gp(x.pid).gin+=num(x.qty)})});
+  sls.forEach(s=>s.items.forEach(i=>{const r=gp(i.pid);r.out+=num(i.qty);r.gout+=num(i.gift)}));
+  return{a,b,lbl,pt,ch,who,sale,scost,unpaid,spend,amt,grp,pp};
 }
 function vBal(){
   const d=balData();
@@ -471,6 +474,15 @@ function vBal(){
   </div>
   <h3>目前庫存總數</h3><div class="card">${(()=>{const m=calc();let sp=0,cl=0,le=0,v=0;S.products.forEach(p=>{const r=m[p.id];sp+=r.spot;cl+=r.cloud;le+=r.lent;v+=Math.max(r.onhand+r.lent,0)*r.avg});
     return`<div class="stats" style="grid-template-columns:repeat(4,1fr);margin:0"><div class="stat"><span>現貨</span><b>${sp}</b></div><div class="stat"><span>雲倉</span><b>${cl}</b></div><div class="stat"><span>借出</span><b>${le}</b></div><div class="stat" style="background:var(--terra2)"><span>總數</span><b>${sp+cl+le}</b></div></div><div style="display:flex;justify-content:space-between;margin-top:10px"><span>庫存總成本</span><b>${money(v)}</b></div>`})()}</div>
+  <h3>各產品明細</h3><div class="card"><div class="grid"><table>
+    <tr><th>產品</th><th>本期進</th><th>本期出</th><th>現貨</th><th>雲倉</th><th>借出</th><th>總數</th></tr>
+    ${(()=>{const m=calc();const rows=S.products.filter(p=>{const r=m[p.id],q=d.pp[p.id];return q||r.spot||r.cloud||r.lent});
+      if(!rows.length)return'<tr><td colspan="7" style="text-align:center;color:var(--mute)">還沒有資料</td></tr>';
+      let T=[0,0,0,0,0,0];
+      const h=rows.map(p=>{const r=m[p.id],q=d.pp[p.id]||{in:0,gin:0,out:0,gout:0};const v=[q.in+q.gin,q.out+q.gout,r.spot,r.cloud,r.lent,r.spot+r.cloud+r.lent];v.forEach((x,i)=>T[i]+=x);
+        return`<tr><td>${esc(p.name)}</td><td>${q.in}${q.gin?`<small style="color:var(--sage)">+${q.gin}</small>`:''}</td><td>${q.out}${q.gout?`<small style="color:var(--sage)">+${q.gout}</small>`:''}</td><td>${r.spot}</td><td>${r.cloud}</td><td>${r.lent||''}</td><td><b>${v[5]}</b></td></tr>`}).join('');
+      return h+`<tr style="font-weight:700;background:var(--terra2)"><td style="background:var(--terra2)">合計</td>${T.map(x=>`<td>${x}</td>`).join('')}</tr>`})()}
+  </table></div><div class="hint" style="margin-top:6px">本期進／出是這段期間的數量，綠色 +N 是贈品；現貨、雲倉、借出、總數是目前的庫存</div></div>
   <h3>毛利比</h3><div class="card">
     ${(()=>{const pct=(a,b)=>b?Math.round(a/b*1000)/10+'%':'—';const tot=d.grp.team.amt+d.grp.sell.amt;
     const row=(n,g,c)=>`<div style="padding:10px 0;border-bottom:1px solid var(--line)"><div style="display:flex;justify-content:space-between;align-items:baseline"><b>${n}</b><b style="font-size:20px;color:${c}">${pct(g.amt-g.cost,g.amt)}</b></div>
@@ -494,7 +506,7 @@ function vBal(){
 function togglePaid(id){const s=S.sales.find(x=>x.id===id);s.paid=!s.paid;save();render()}
 function copyBal(){
   const d=balData();
-  const t=[`婕樂纖結算 ${d.a}～${d.b}`,`銷售收入 ${money(d.sale)}`,`進貨貨款 ${money(d.pt.goods)}`,`行銷支出 ${money(d.pt.mkt)}`,`其他支出 ${money(d.pt.exp)}`,`現金進出 ${money(d.sale-d.spend)}`,`估計毛利 ${money(d.sale-d.scost)}（${d.sale?Math.round((d.sale-d.scost)/d.sale*1000)/10:0}%）`,`夥伴叫貨 ${money(d.grp.team.amt)}・毛利率 ${d.grp.team.amt?Math.round((d.grp.team.amt-d.grp.team.cost)/d.grp.team.amt*1000)/10:0}%`,`零售 ${money(d.grp.sell.amt)}・毛利率 ${d.grp.sell.amt?Math.round((d.grp.sell.amt-d.grp.sell.cost)/d.grp.sell.amt*1000)/10:0}%`,`未收款 ${money(d.unpaid)}`,(()=>{const m=calc();let sp=0,cl=0,le=0;for(const k in m){sp+=m[k].spot;cl+=m[k].cloud;le+=m[k].lent}return`庫存總數 ${sp+cl+le}（現貨 ${sp}・雲倉 ${cl}・借出 ${le}）`})(),'',...Object.entries(d.who).map(([w,v])=>`${w}：${v.n}件 ${money(v.amt)}（未收 ${money(v.amt-v.paid)}）`)].join('\n');
+  const t=[`婕樂纖結算 ${d.a}～${d.b}`,`銷售收入 ${money(d.sale)}`,`進貨貨款 ${money(d.pt.goods)}`,`行銷支出 ${money(d.pt.mkt)}`,`其他支出 ${money(d.pt.exp)}`,`現金進出 ${money(d.sale-d.spend)}`,`估計毛利 ${money(d.sale-d.scost)}（${d.sale?Math.round((d.sale-d.scost)/d.sale*1000)/10:0}%）`,`夥伴叫貨 ${money(d.grp.team.amt)}・毛利率 ${d.grp.team.amt?Math.round((d.grp.team.amt-d.grp.team.cost)/d.grp.team.amt*1000)/10:0}%`,`零售 ${money(d.grp.sell.amt)}・毛利率 ${d.grp.sell.amt?Math.round((d.grp.sell.amt-d.grp.sell.cost)/d.grp.sell.amt*1000)/10:0}%`,`未收款 ${money(d.unpaid)}`,(()=>{const m=calc();let sp=0,cl=0,le=0;for(const k in m){sp+=m[k].spot;cl+=m[k].cloud;le+=m[k].lent}return`庫存總數 ${sp+cl+le}（現貨 ${sp}・雲倉 ${cl}・借出 ${le}）`})(),'','',...(()=>{const m=calc();return S.products.filter(p=>{const r=m[p.id];return d.pp[p.id]||r.spot||r.cloud||r.lent}).map(p=>{const r=m[p.id],q=d.pp[p.id]||{in:0,gin:0,out:0,gout:0};return`${p.name}｜進${q.in+q.gin} 出${q.out+q.gout}｜現貨${r.spot} 雲倉${r.cloud}${r.lent?' 借出'+r.lent:''} 總數${r.spot+r.cloud+r.lent}`})})(),'',...Object.entries(d.who).map(([w,v])=>`${w}：${v.n}件 ${money(v.amt)}（未收 ${money(v.amt-v.paid)}）`)].join('\n');
   navigator.clipboard?.writeText(t).then(()=>toast('已複製'),()=>toast('複製失敗'));
 }
 
