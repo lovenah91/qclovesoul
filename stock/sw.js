@@ -1,4 +1,4 @@
-const CACHE = 'jlx-stock-v21';
+const CACHE = 'jlx-stock-v22';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
@@ -17,7 +17,7 @@ self.addEventListener('fetch', e => {
     return;
   }
   // fonts & own files: cache first
-  if (url.origin === location.origin || /fonts\.(googleapis|gstatic)\.com$/.test(url.hostname)){
+  if (url.origin === location.origin || (/fonts\.(googleapis|gstatic)\.com$/.test(url.hostname)||url.hostname==="cdn.jsdelivr.net")){
     e.respondWith(caches.match(req).then(hit => hit || fetch(req).then(r => {
       if (r.ok || r.type === 'opaque'){ const c = r.clone(); caches.open(CACHE).then(x => x.put(req, c)); }
       return r;

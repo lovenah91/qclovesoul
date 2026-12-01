@@ -9,12 +9,16 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png?v=2">
 <title>婕樂纖庫存本</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script>
 <style>
 :root{--bg:#F6F1EA;--card:#fff;--ink:#3B2F2A;--terra:#C0714F;--terra2:#F3E2D8;--sage:#7E9070;--sage2:#E6ECDF;--mute:#8C7F77;--line:#E7DDD2;--warn:#B8452F}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 -apple-system,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif;padding-bottom:calc(72px + env(safe-area-inset-bottom))}
 header{background:var(--ink);color:#F6F1EA;padding:calc(14px + env(safe-area-inset-top)) 18px 14px;position:sticky;top:0;z-index:5}
 header h1{margin:0;font-size:18px;letter-spacing:2px;font-weight:700}
+header{position:sticky}
+.sync{position:absolute;right:16px;top:calc(16px + env(safe-area-inset-top));font-size:12px;padding:3px 9px;border-radius:20px;background:#5a4a42;color:#F6F1EA;cursor:pointer}
+.sync.ok{background:#5d6e52}.sync.err,.sync.off{background:#9b4a35}
 header small{color:#CDBFB4;font-size:12px}
 main{max-width:620px;margin:0 auto;padding:14px}
 nav{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid var(--line);display:flex;padding-bottom:env(safe-area-inset-bottom);z-index:6}
@@ -91,7 +95,7 @@ h3{font-size:14px;margin:18px 4px 8px;color:var(--mute);font-weight:700;letter-s
 </style>
 </head>
 <body>
-<header><h1>婕樂纖庫存本</h1><small id="sub"></small></header>
+<header><h1>婕樂纖庫存本</h1><small id="sub"></small><span id="sync" class="sync off" onclick="go('set')">☁ 未登入雲端</span></header>
 <main id="view"></main>
 <nav id="nav"></nav>
 <div id="sheet" class="sheet hidden" onclick="if(event.target===this)closeSheet()"><div class="panel"><div class="sh-head"><b id="shTitle"></b><button onclick="closeSheet()">✕</button></div><div id="shBody"></div></div></div>
@@ -154,7 +158,8 @@ function load(){
   const used=id=>S.purchases.some(x=>x.items.some(i=>i.pid===id)||(x.gifts||[]).some(i=>i.pid===id))||S.sales.some(x=>x.items.some(i=>i.pid===id))||S.loans.some(x=>x.items.some(i=>i.pid===id))||S.adjusts.some(x=>x.pid===id);
   S.products=S.products.filter(p=>!(p.name==='面膜(片)'&&!used(p.id)));
 }
-function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){toast('無法儲存，請記得匯出備份')}}
+function persistLocal(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){toast('無法儲存，請記得匯出備份')}}
+function save(){persistLocal();meta.dirty=true;saveMeta();schedulePush()}
 
 /* ---------- 小工具 ---------- */
 const $=s=>document.querySelector(s);
@@ -517,9 +522,95 @@ function copyBal(){
   navigator.clipboard?.writeText(t).then(()=>toast('已複製'),()=>toast('複製失敗'));
 }
 
+/* ---------- 雲端同步 ---------- */
+const SB_URL='https://zdkaqkljfqqxzxnsotad.supabase.co',SB_KEY='sb_publishable_NYXVaqhNPd3POg4nXZRgkg_5JWOOfDW',APP='stock';
+let sb=null,sbUser=null,syncState='off',pushT=null,pushing=false,pulling=false;
+const MK='jlx-sync-meta';
+let meta=(()=>{try{return JSON.parse(localStorage.getItem(MK))||{}}catch(e){return{}}})();
+function saveMeta(){try{localStorage.setItem(MK,JSON.stringify(meta))}catch(e){}}
+const sameTs=(a,b)=>!!a&&!!b&&Date.parse(a)===Date.parse(b);
+const SYNC_TXT={off:'☁ 未登入雲端',saving:'☁ 同步中…',ok:'☁ 已同步',err:'☁ 同步失敗，稍後再試',offline:'☁ 離線中，連線後會同步',nolib:'☁ 雲端未載入'};
+function setSync(st){syncState=st;const e=$('#sync');if(e){e.textContent=SYNC_TXT[st]||'';e.className='sync '+st}if(tab==='set')render()}
+function isEmptyLocal(){return['purchases','sales','loans','adjusts','rets'].every(k=>!(S[k]||[]).length)}
+function countsText(d){return`進貨 ${(d.purchases||[]).length}・出貨 ${(d.sales||[]).length}・借貨 ${(d.loans||[]).length}・盤點 ${(d.adjusts||[]).length} 筆`}
+async function initSync(){
+  if(!window.supabase){setSync('nolib');return}
+  try{sb=window.supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:true,autoRefreshToken:true,storageKey:'jlx-sb-auth',detectSessionInUrl:true}})}catch(e){setSync('nolib');return}
+  const {data}=await sb.auth.getSession();sbUser=data?.session?.user||null;
+  sb.auth.onAuthStateChange((ev,s)=>{const was=sbUser?.id;sbUser=s?.user||null;if(sbUser&&sbUser.id!==was)pull();if(!sbUser)setSync('off')});
+  if(sbUser)pull();else setSync('off');
+  addEventListener('online',()=>{if(sbUser)pull()});
+  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&sbUser)pull()});
+}
+function schedulePush(){if(!sbUser)return;clearTimeout(pushT);pushT=setTimeout(push,1200)}
+async function pull(){
+  if(!sb||!sbUser||pulling)return;pulling=true;setSync('saving');
+  try{
+    const {data:r,error}=await sb.from('app_state').select('data,updated_at').eq('app',APP).maybeSingle();
+    if(error)throw error;
+    if(!r){pulling=false;meta.dirty=true;return push(true)}
+    if(sameTs(r.updated_at,meta.last)){pulling=false;if(meta.dirty)return push(true);setSync('ok');return}
+    if(meta.last?!meta.dirty:isEmptyLocal()){applyRemote(r)}
+    else{conflict(r)}
+  }catch(e){setSync(navigator.onLine===false?'offline':'err')}
+  pulling=false;
+}
+function applyRemote(r){
+  try{localStorage.setItem(KEY,JSON.stringify(r.data))}catch(e){}
+  S=r.data;load2();meta.last=r.updated_at;meta.dirty=false;saveMeta();render();setSync('ok');
+}
+async function push(skipCheck){
+  if(!sb||!sbUser)return;if(pushing){schedulePush();return}pushing=true;setSync('saving');
+  try{
+    if(!skipCheck){
+      const {data:r,error:e1}=await sb.from('app_state').select('updated_at').eq('app',APP).maybeSingle();
+      if(e1)throw e1;
+      if(r&&!sameTs(r.updated_at,meta.last)){pushing=false;return pull()}
+    }
+    const ts=new Date().toISOString();
+    const {error}=await sb.from('app_state').upsert({user_id:sbUser.id,app:APP,data:S,updated_at:ts});
+    if(error)throw error;
+    meta.last=ts;meta.dirty=false;saveMeta();setSync('ok');
+  }catch(e){setSync(navigator.onLine===false?'offline':'err')}
+  pushing=false;
+}
+function conflict(r){
+  openSheet('雲端和這台的資料不一樣',`
+  <div class="hint" style="margin-bottom:10px">兩邊都有資料，請選要留哪一份。沒選的那份會被蓋掉（雲端會另外保留舊版本）。</div>
+  <div class="card"><b>☁ 雲端的資料</b><div class="hint">最後更新 ${new Date(r.updated_at).toLocaleString('zh-TW')}</div><div class="hint">${countsText(r.data||{})}</div>
+    <button class="btn sage full" style="margin-top:10px" onclick="closeSheet();applyRemote(window._cr)">用雲端的</button></div>
+  <div class="card"><b>📱 這台裝置的資料</b><div class="hint">${countsText(S)}</div>
+    <button class="btn ghost full" style="margin-top:10px" onclick="closeSheet();meta.last=window._cr.updated_at;meta.dirty=true;saveMeta();push(true)">用這台的，上傳到雲端</button></div>`);
+  window._cr=r;setSync('ok');
+}
+function authMsg(e){const m=(e&&e.message)||'';if(/Invalid login/i.test(m))return'Email 或密碼不對';if(/not confirmed/i.test(m))return'請先到信箱點確認信的連結，再回來登入';if(/already registered|already been registered/i.test(m))return'這個 Email 已經註冊過了，請直接登入';if(/at least 6/i.test(m))return'密碼至少要 6 碼';if(/rate limit/i.test(m))return'寄信太頻繁，請過一陣子再試';return'失敗了：'+m}
+async function login(){
+  const email=$('#em').value.trim(),password=$('#pw').value;if(!email||!password){toast('請填 Email 和密碼');return}
+  const {data,error}=await sb.auth.signInWithPassword({email,password});
+  if(error){toast(authMsg(error));return}
+  sbUser=data.user;toast('登入成功');pull();
+}
+async function signup(){
+  const email=$('#em').value.trim(),password=$('#pw').value;if(!email||!password){toast('請填 Email 和密碼');return}
+  const {data,error}=await sb.auth.signUp({email,password,options:{emailRedirectTo:location.origin+location.pathname}});
+  if(error){toast(authMsg(error));return}
+  if(data.session){sbUser=data.user;toast('註冊成功');pull();return}
+  openSheet('請到信箱確認',`<p>已經寄一封確認信到 <b>${esc(email)}</b>。</p><p>打開信、點裡面的連結（就算跳出來的頁面怪怪的也沒關係），再回到這裡按「登入」。</p><button class="btn full" onclick="closeSheet()">好</button>`);
+}
+async function logout(){if(sb)await sb.auth.signOut();sbUser=null;meta={};saveMeta();setSync('off');render();toast('已登出，這台的資料還在')}
+function syncCard(){
+  if(!sb)return`<div class="card"><b>雲端同步</b><div class="hint">雲端元件沒有載入，請確認有網路後把 App 關掉重開。</div></div>`;
+  if(sbUser)return`<div class="card"><b>雲端同步</b><div class="hint" style="margin:4px 0">已登入：${esc(sbUser.email||'')}</div><div class="hint">${SYNC_TXT[syncState]||''}${meta.last?'・上次同步 '+new Date(meta.last).toLocaleString('zh-TW'):''}</div>
+    <div class="acts"><button class="btn sage" onclick="pull()">立即同步</button><button class="btn ghost" onclick="logout()">登出</button></div></div>`;
+  return`<div class="card" style="border-color:var(--terra)"><b>雲端同步</b><div class="hint" style="margin:4px 0 6px">登入後，手機和平板看到的是同一份資料，換手機也不會不見。每台裝置用同一組 Email 登入就好。</div>
+    <label>Email</label><input id="em" type="email" autocomplete="email" inputmode="email">
+    <label>密碼（至少 6 碼）</label><input id="pw" type="password" autocomplete="current-password">
+    <div class="acts"><button class="btn" onclick="login()">登入</button><button class="btn ghost" onclick="signup()">第一次用：註冊</button></div></div>`;
+}
+
 /* ---------- 設定 ---------- */
 function vSet(){
-  $('#view').innerHTML=`
+  $('#view').innerHTML=`${syncCard()}
   <div class="card"><b>預設價格</b>
     <label>零售預設價格</label><select onchange="S.cfg.sellTier=this.value;save()">${tierOpts(S.cfg.sellTier,'sell')}</select></div>
   <div class="card"><div style="display:flex;justify-content:space-between;align-items:center"><b>產品與價目</b><button class="btn ghost sm" onclick="openProd()">＋ 產品</button></div>
@@ -568,7 +659,7 @@ function load2(){['purchases','sales','loans','adjusts','transfers','rets'].forE
 function openSheet(title,html){$('#shTitle').textContent=title;$('#shBody').innerHTML=html;$('#sheet').classList.remove('hidden');document.body.style.overflow='hidden';$('.panel').scrollTop=0}
 function closeSheet(){$('#sheet').classList.add('hidden');document.body.style.overflow=''}
 
-load();save();render();
+load();persistLocal();render();initSync();
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script>
 </body>
