@@ -138,12 +138,12 @@ const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 function seed(){
   const tiers=TIER_NAMES.map((n,i)=>({id:uid(),name:n,kind:TIER_KIND[i]}));
   const products=PRICE_TABLE.map(([name,arr])=>{const prices={};arr.forEach((v,i)=>{if(v!=null)prices[tiers[i].id]=v});return{id:uid(),name,alert:0,prices}});
-  return{tiers,products,transfers:[],purchases:[],sales:[],loans:[],adjusts:[],cfg:{buyTier:tiers[0].id,sellTier:tiers[8].id}};
+  return{tiers,products,transfers:[],rets:[],purchases:[],sales:[],loans:[],adjusts:[],cfg:{buyTier:tiers[0].id,sellTier:tiers[8].id}};
 }
 function load(){
   try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){S=null}
   if(!S||!S.products)S=seed();
-  ['purchases','sales','loans','adjusts','tiers','products','transfers'].forEach(k=>{if(!Array.isArray(S[k]))S[k]=[]});
+  ['purchases','sales','loans','adjusts','tiers','products','transfers','rets'].forEach(k=>{if(!Array.isArray(S[k]))S[k]=[]});
   if(!S.cfg)S.cfg={};
   const RN={'髮樂體':'法樂蓬','髮樂蓬':'法樂蓬','髮樂養':'法樂養','髮樂菈':'法樂原液','髮樂原液':'法樂原液'};S.products.forEach(p=>{if(RN[p.name])p.name=RN[p.name]});
   S.sales.forEach(x=>{if(x.channel==='團隊叫貨')x.channel=x.loc==='cloud'?'團隊雲倉':'團隊現貨';else if(x.channel==='蝦皮')x.channel='拍賣';else if(x.channel==='送人／試吃')x.channel='行銷';else if(!CHANNELS.includes(x.channel))x.channel='其他'});
@@ -182,6 +182,7 @@ function calc(){
   S.sales.forEach(s=>{const l=L(s.loc);s.items.forEach(i=>{const r=g(i.pid);r.out+=num(i.qty);r.gout+=num(i.gift);r[l]-=num(i.qty)+num(i.gift)})});
   S.loans.forEach(lo=>{const l=L(lo.loc);lo.items.forEach(i=>{const r=g(i.pid),q=num(i.qty)-num(i.ret);r.lent+=q;r[l]-=q;r['lent_'+l]=(r['lent_'+l]||0)+q})});
   S.adjusts.forEach(a=>{const r=g(a.pid);r.adj+=num(a.diff);r[L(a.loc)]+=num(a.diff)});
+  (S.rets||[]).forEach(x=>{const l=L(x.loc),sg=x.dir==='out'?-1:1;x.items.forEach(i=>{g(i.pid)[l]+=sg*num(i.qty)})});
   (S.transfers||[]).forEach(t=>t.items.forEach(i=>{const r=g(i.pid);r[L(t.from)]-=num(i.qty);r[L(t.to)]+=num(i.qty)}));
   for(const k in m){const r=m[k];r.onhand=r.spot+r.cloud;r.avg=r.costQ?r.costS/r.costQ:(P(k)?.prices?.[S.cfg.buyTier]||0)}
   return m;
@@ -287,7 +288,7 @@ function vBuy(){
   const list=S.purchases.filter(p=>inMonth(p.date)).sort(byDate);
   const t=list.reduce((a,p)=>{const x=puTotals(p);a.goods+=x.goods;a.mkt+=x.mkt;a.exp+=x.exp;return a},{goods:0,mkt:0,exp:0});
   $('#view').innerHTML=`
-  <div class="bar"><input type="month" value="${month}" onchange="month=this.value;render()"><button class="btn" onclick="openBuy()">＋ 新增進貨</button></div>
+  <div class="bar"><input type="month" value="${month}" onchange="month=this.value;render()"><button class="btn" onclick="openBuy()">＋ 進貨</button><button class="btn sage" onclick="openRet()">＋ 還貨</button></div>
   <div class="stats"><div class="stat"><span>貨款</span><b style="font-size:15px">${money(t.goods)}</b></div><div class="stat"><span>行銷</span><b style="font-size:15px">${money(t.mkt)}</b></div><div class="stat"><span>其他支出</span><b style="font-size:15px">${money(t.exp)}</b></div></div>
   ${list.length?list.map(p=>{const x=puTotals(p);return`<div class="card rec" onclick="openBuy('${p.id}')">
     <div class="top"><b>${p.date}</b><span class="money">${money(x.total)}</span></div>
@@ -296,7 +297,27 @@ function vBuy(){
     ${p.gifts?.length?`<div class="items">🎁 ${p.gifts.map(g=>esc(g.pid?pname(g.pid):g.name)+'×'+g.qty).join('、')}</div>`:''}
     ${p.mkt?.length?`<div class="items">📣 ${p.mkt.map(g=>esc(g.name)+(g.amount?' '+money(g.amount):'')).join('、')}</div>`:''}
   </div>`}).join(''):'<div class="empty">這個月還沒有進貨紀錄</div>'}
+  ${(()=>{const rl=S.rets.filter(x=>inMonth(x.date)).sort(byDate);return rl.length?`<h3>還貨</h3>${rl.map(x=>`<div class="card rec" onclick="openRet('${x.id}')"><div class="top"><b>${x.date}</b><span class="tag ${x.dir==='out'?'w':''}">${x.dir==='out'?'我還給 '+esc(x.who):esc(x.who)+' 還給我'}</span></div><div><span class="tag t">${lname(x.loc)}</span><span class="tag">${x.dir==='out'?'庫存減少':'庫存增加'}</span></div><div class="items">${itemsText(x.items)}</div>${x.note?`<div class="hint">${esc(x.note)}</div>`:''}</div>`).join('')}`:''})()}
   <p class="hint" style="text-align:center"><a href="#" onclick="month='';render();return false" style="color:var(--mute)">看全部月份</a></p>`;
+}
+let retDir='in';
+function openRet(id){
+  const x=id?S.rets.find(r=>r.id===id):{date:today(),dir:'in',who:'',loc:'spot',items:[{}],note:''};retDir=x.dir;
+  const names=[...new Set([...S.rets,...S.loans,...S.sales].map(r=>r.who).filter(Boolean))];
+  openSheet(id?'編輯還貨':'新增還貨',`
+  <div class="seg" id="rdir">${[['in','別人還給我'],['out','我還給別人']].map(([k,n])=>`<button class="${x.dir===k?'on':''}" onclick="retDir='${k}';$$('#rdir button').forEach(b=>b.classList.toggle('on',b===this));$('#rhint').textContent=retDir==='out'?'庫存會減少，不算銷售':'庫存會增加，不算進貨成本'">${n}</button>`).join('')}</div>
+  <div class="row2"><div><label>日期</label><input id="dt" type="date" value="${x.date}"></div><div><label>對象</label><input id="who" list="wl3" value="${esc(x.who)}" placeholder="名字"><datalist id="wl3">${names.map(n=>`<option value="${esc(n)}">`).join('')}</datalist></div></div>
+  <label>現貨或雲倉</label>${locSel(x.loc)}
+  <div class="sec"><div class="hd">品項<button class="btn ghost sm" onclick="add('#li',liRow('loan'))">＋ 品項</button></div><div id="li">${(x.items.length?x.items:[{}]).map(r=>liRow('loan',r)).join('')}</div><div class="hint" id="rhint">${x.dir==='out'?'庫存會減少，不算銷售':'庫存會增加，不算進貨成本'}</div></div>
+  <label>備註</label><input id="nt" value="${esc(x.note)}">
+  <div class="acts">${id?`<button class="btn del" onclick="armDelete(this,()=>{S.rets=S.rets.filter(r=>r.id!=='${id}');save();closeSheet();render()})">刪除</button>`:''}<button class="btn" onclick="saveRet('${id||''}')">儲存</button></div>`);
+}
+function saveRet(id){
+  const who=$('#who').value.trim();if(!who){toast('請填對象');return}
+  const items=readItems('loan');if(!items.length){toast('至少要填一個品項');return}
+  const o={id:id||uid(),date:$('#dt').value||today(),dir:retDir,who,loc:$('#loc').value,items,note:$('#nt').value.trim()};
+  if(id)S.rets=S.rets.map(r=>r.id===id?o:r);else S.rets.push(o);
+  save();closeSheet();render();toast('已儲存還貨');
 }
 function openBuy(id){
   const p=id?S.purchases.find(x=>x.id===id):{date:today(),loc:S.cfg.buyLoc||'cloud',tier:S.cfg.buyTier,items:[{}],gifts:[],mkt:[],exp:[],note:''};
@@ -508,7 +529,7 @@ function importData(inp){
   rd.onload=()=>{try{const d=JSON.parse(rd.result);if(!d.products||!d.tiers)throw 0;S=d;load2();save();render();toast('已匯入備份')}catch(e){toast('檔案格式不對')}inp.value=''};
   rd.readAsText(f);
 }
-function load2(){['purchases','sales','loans','adjusts','transfers'].forEach(k=>{if(!Array.isArray(S[k]))S[k]=[]});if(!S.cfg)S.cfg={}}
+function load2(){['purchases','sales','loans','adjusts','transfers','rets'].forEach(k=>{if(!Array.isArray(S[k]))S[k]=[]});if(!S.cfg)S.cfg={}}
 
 /* ---------- 底部面板 ---------- */
 function openSheet(title,html){$('#shTitle').textContent=title;$('#shBody').innerHTML=html;$('#sheet').classList.remove('hidden');document.body.style.overflow='hidden';$('.panel').scrollTop=0}
