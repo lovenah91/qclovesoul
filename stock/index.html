@@ -128,7 +128,8 @@ const PRICE_TABLE=[
 ['9國英雄',[320,365,410,440,455,530,600,630,680]],
 ['正冠茶',[440,510,580,635,660,780,830,900,990]]
 ];
-const CHANNELS=['團隊現貨','團隊雲倉','拍賣','自用','行銷','其他'];
+const CHANNELS=['團隊現貨','團隊雲倉','拍賣','家人（成本價）','自用','行銷','其他'];
+const FAM='家人（成本價）';
 const isTeam=c=>(c||'').startsWith('團隊');const FREE=['自用','行銷'];
 
 /* ---------- 儲存 ---------- */
@@ -249,7 +250,7 @@ function saveCount(pid,loc,sys){
 
 /* ---------- 品項列 ---------- */
 function prodOpts(sel){return '<option value="">選產品</option>'+S.products.map(p=>`<option value="${p.id}" ${p.id===sel?'selected':''}>${esc(p.name)}</option>`).join('')}
-function tierOpts(sel,kind){const g=k=>S.tiers.filter(t=>(t.kind||'buy')===k);const o=a=>a.map(t=>`<option value="${t.id}" ${t.id===sel?'selected':''}>${esc(t.name)}</option>`).join('');if(kind==='buy')return o(g('buy'));if(kind==='sell')return`<optgroup label="夥伴叫貨級別">${o(g('team'))}</optgroup><optgroup label="零售價">${o(g('sell'))}</optgroup>`;return o(S.tiers)}
+function tierOpts(sel,kind){const g=k=>S.tiers.filter(t=>(t.kind||'buy')===k);const o=a=>a.map(t=>`<option value="${t.id}" ${t.id===sel?'selected':''}>${esc(t.name)}</option>`).join('');if(kind==='buy')return o(g('buy'));if(kind==='sell')return`<optgroup label="夥伴叫貨級別">${o(g('team'))}</optgroup><optgroup label="零售價">${o(g('sell'))}</optgroup><optgroup label="成本價">${o(g('buy'))}</optgroup>`;return o(S.tiers)}
 function liRow(mode,r={}){
   if(mode==='loan')return`<div class="li loan"><select class="pid">${prodOpts(r.pid)}</select><input class="qty" type="number" inputmode="numeric" placeholder="數量" value="${r.qty??''}"><button class="x" onclick="this.parentNode.remove()">✕</button></div>`;
   const pr=mode==='buy'?r.cost:r.price;
@@ -369,14 +370,15 @@ function openSell(id){
 }
 function chChange(){const ch=$('#ch').value,t=$('#tier');const kind=S.tiers.find(x=>x.id===t.value)?.kind;
   if(ch==='團隊現貨')$('#loc').value='spot';if(ch==='團隊雲倉')$('#loc').value='cloud';
-  if(isTeam(ch)&&kind!=='team'){const f=S.tiers.find(x=>x.kind==='team');if(f){t.value=f.id;refillAll('sell')}}
-  else if(!isTeam(ch)&&kind==='team'){const f=S.tiers.find(x=>x.id===S.cfg.sellTier&&x.kind==='sell')||S.tiers.filter(x=>x.kind==='sell').pop();if(f){t.value=f.id;refillAll('sell')}}
+  if(ch===FAM){const f=S.tiers.find(x=>x.kind==='buy');if(f&&t.value!==f.id){t.value=f.id;refillAll('sell')}}
+  else if(isTeam(ch)&&kind!=='team'){const f=S.tiers.find(x=>x.kind==='team');if(f){t.value=f.id;refillAll('sell')}}
+  else if(!isTeam(ch)&&(kind==='team'||kind==='buy')){const f=S.tiers.find(x=>x.id===S.cfg.sellTier&&x.kind==='sell')||S.tiers.filter(x=>x.kind==='sell').pop();if(f){t.value=f.id;refillAll('sell')}}
   if(FREE.includes(ch))$$('#li .pr').forEach(i=>i.value=0);recalc()}
 function saveSell(id){
   const o={id:id||uid(),date:$('#dt').value||today(),channel:$('#ch').value,who:$('#who').value.trim(),tier:$('#tier').value,items:readItems('sell'),note:$('#nt').value.trim(),paid:$('#paid').checked,loc:$('#loc').value};S.cfg.sellLoc=o.loc;
   if(!o.items.length){toast('至少要填一個品項');return}
   if(id)S.sales=S.sales.map(x=>x.id===id?o:x);else S.sales.push(o);
-  if(!isTeam(o.channel)&&!FREE.includes(o.channel))S.cfg.sellTier=o.tier;if(o.who&&isTeam(o.channel)){S.cfg.whoTier=S.cfg.whoTier||{};S.cfg.whoTier[o.who]=o.tier}save();closeSheet();render();toast('已儲存出貨');
+  if(!isTeam(o.channel)&&!FREE.includes(o.channel)&&o.channel!==FAM)S.cfg.sellTier=o.tier;if(o.who&&isTeam(o.channel)){S.cfg.whoTier=S.cfg.whoTier||{};S.cfg.whoTier[o.who]=o.tier}save();closeSheet();render();toast('已儲存出貨');
 }
 
 /* ---------- 借貨 ---------- */
@@ -453,7 +455,7 @@ function balData(){
   const who={};sls.filter(s=>isTeam(s.channel)).forEach(s=>{const k=s.who||'（沒寫名字）';const w=who[k]||(who[k]={n:0,amt:0,paid:0,list:[]});w.n+=s.items.reduce((x,i)=>x+i.qty,0);w.amt+=amt(s);if(s.paid)w.paid+=amt(s);w.list.push(s)});
   const sale=sls.reduce((x,s)=>x+amt(s),0),scost=sls.reduce((x,s)=>x+cost(s),0),unpaid=sls.filter(s=>!s.paid).reduce((x,s)=>x+amt(s),0);
   const spend=pt.goods+pt.mkt+pt.exp;
-  const grp={team:{n:0,amt:0,cost:0},sell:{n:0,amt:0,cost:0},free:{n:0,amt:0,cost:0}};
+  const grp={team:{n:0,amt:0,cost:0},sell:{n:0,amt:0,cost:0},free:{n:0,amt:0,cost:0},buy:{n:0,amt:0,cost:0}};
   sls.forEach(s=>{const k=FREE.includes(s.channel)?'free':S.tiers.find(t=>t.id===s.tier)?.kind;const g=grp[k];if(!g)return;g.n+=s.items.reduce((x,i)=>x+i.qty,0);g.amt+=amt(s);g.cost+=cost(s)});
   const pp={};const gp=id=>pp[id]||(pp[id]={in:0,gin:0,out:0,gout:0});
   pus.forEach(p=>{p.items.forEach(i=>{const r=gp(i.pid);r.in+=num(i.qty);r.gin+=num(i.gift)});(p.gifts||[]).forEach(x=>{if(x.pid)gp(x.pid).gin+=num(x.qty)})});
@@ -490,6 +492,7 @@ function vBal(){
       <div class="hint">${g.n} 件・營收 ${money(g.amt)}・成本 ${money(g.cost)}・毛利 ${money(g.amt-g.cost)}</div>
       <div style="height:8px;background:#EDE5DB;border-radius:4px;margin-top:6px;overflow:hidden"><div style="height:100%;width:${tot?g.amt/tot*100:0}%;background:${c}"></div></div><div class="hint">佔營收 ${pct(g.amt,tot)}</div></div>`;
     return row('夥伴叫貨（一級～實習）',d.grp.team,'var(--terra)')+row('零售（VIP～零售）',d.grp.sell,'var(--sage)')+
+    (d.grp.buy.n?`<div style="padding:10px 0;border-bottom:1px solid var(--line);display:flex;justify-content:space-between"><span><b>家人（成本價）</b><div class="hint">${d.grp.buy.n} 件，照皇家價收，不賺錢</div></span><b>${money(d.grp.buy.amt)}</b></div>`:'')+
     (d.grp.free.n?`<div style="padding:10px 0;border-bottom:1px solid var(--line);display:flex;justify-content:space-between"><span><b>自用＋行銷</b><div class="hint">${d.grp.free.n} 件，不收錢，只算成本</div></span><b>${money(d.grp.free.cost)}</b></div>`:'')+
     `<div style="display:flex;justify-content:space-between;padding-top:10px"><b>整體毛利率</b><b style="font-size:20px">${pct(d.sale-d.scost,d.sale)}</b></div><div class="hint">毛利率＝毛利÷營收；整體有扣掉自用和行銷的成本。成本用你的進貨價算；活動贈品（公司送你的、你送夥伴的）都不算成本</div>`})()}
   </div>
