@@ -101,9 +101,9 @@ h3{font-size:14px;margin:18px 4px 8px;color:var(--mute);font-weight:700;letter-s
 const TIER_NAMES=['皇家','一級','二級','三級督導','三級','實習','零售VIP','優惠','零售'];
 const TIER_KIND=['buy','team','team','team','team','team','sell','sell','sell'];
 const PRICE_TABLE=[
-['法樂蓬',[12,14,17,20,21,24,30,30,30]],
+['法樂體',[12,14,17,20,21,24,30,30,30]],
 ['法樂養',[500,570,640,695,720,840,900,900,1080]],
-['法樂原液',[620,690,770,830,860,990,1100,1180,1280]],
+['法樂蓬',[620,690,770,830,860,990,1100,1180,1280]],
 ['紫纖飲',[440,510,580,635,660,780,830,900,990]],
 ['纖纖飲',[700,790,880,955,990,1160,1280,1380,1480]],
 ['纖飄飲',[700,790,880,955,990,1160,1280,1380,1480]],
@@ -147,6 +147,7 @@ function load(){
   if(!S.cfg)S.cfg={};
   const RN={'髮樂體':'法樂蓬','髮樂蓬':'法樂蓬','髮樂養':'法樂養','髮樂菈':'法樂原液','髮樂原液':'法樂原液'};S.products.forEach(p=>{if(RN[p.name])p.name=RN[p.name]});
   const BK={'法樂蓬體驗包':'法樂蓬','法樂養髮原液':'法樂養','法樂蓬洗髮露':'法樂原液','纖飄錠':'纖飄飲'};S.products.forEach(p=>{if(BK[p.name])p.name=BK[p.name]});
+  {const rid=S.tiers.find(t=>t.name==='皇家')?.id;S.products.forEach(p=>{if(['法樂蓬','法樂原液','法樂體'].includes(p.name)){const v=p.prices[rid];if(v===12)p.name='法樂體';else if(v===620)p.name='法樂蓬'}})}
   if(S.cfg.fix1){const tid=n=>S.tiers.find(t=>t.name===n)?.id;const fx=(pn,tn,o,v)=>{const p=S.products.find(x=>x.name===pn),t=tid(tn);if(p&&t&&p.prices[t]===o)p.prices[t]=v};fx('法樂養','優惠',990,900);fx('酵素體驗包','三級督導',113,116);delete S.cfg.fix1}
   S.sales.forEach(x=>{if(x.channel==='團隊叫貨')x.channel=x.loc==='cloud'?'團隊雲倉':'團隊現貨';else if(x.channel==='蝦皮')x.channel='拍賣';else if(x.channel==='送人／試吃')x.channel='行銷';else if(!CHANNELS.includes(x.channel))x.channel='其他'});
   const used=id=>S.purchases.some(x=>x.items.some(i=>i.pid===id)||(x.gifts||[]).some(i=>i.pid===id))||S.sales.some(x=>x.items.some(i=>i.pid===id))||S.loans.some(x=>x.items.some(i=>i.pid===id))||S.adjusts.some(x=>x.pid===id);
