@@ -128,7 +128,8 @@ const PRICE_TABLE=[
 ['9國英雄',[320,365,410,440,455,530,600,630,680]],
 ['正冠茶',[440,510,580,635,660,780,830,900,990]]
 ];
-const CHANNELS=['團隊叫貨','蝦皮','私訊／客人','自用','送人／試吃','其他'];
+const CHANNELS=['團隊現貨','團隊雲倉','拍賣','自用','行銷','其他'];
+const isTeam=c=>(c||'').startsWith('團隊');const FREE=['自用','行銷'];
 
 /* ---------- 儲存 ---------- */
 const KEY='jlx-inventory-v3';
@@ -145,6 +146,7 @@ function load(){
   ['purchases','sales','loans','adjusts','tiers','products','transfers'].forEach(k=>{if(!Array.isArray(S[k]))S[k]=[]});
   if(!S.cfg)S.cfg={};
   const RN={'髮樂體':'法樂蓬','髮樂蓬':'法樂蓬','髮樂養':'法樂養','髮樂菈':'法樂原液','髮樂原液':'法樂原液'};S.products.forEach(p=>{if(RN[p.name])p.name=RN[p.name]});
+  S.sales.forEach(x=>{if(x.channel==='團隊叫貨')x.channel=x.loc==='cloud'?'團隊雲倉':'團隊現貨';else if(x.channel==='蝦皮')x.channel='拍賣';else if(x.channel==='送人／試吃')x.channel='行銷';else if(!CHANNELS.includes(x.channel))x.channel='其他'});
   const used=id=>S.purchases.some(x=>x.items.some(i=>i.pid===id)||(x.gifts||[]).some(i=>i.pid===id))||S.sales.some(x=>x.items.some(i=>i.pid===id))||S.loans.some(x=>x.items.some(i=>i.pid===id))||S.adjusts.some(x=>x.pid===id);
   S.products=S.products.filter(p=>!(p.name==='面膜(片)'&&!used(p.id)));
 }
@@ -269,7 +271,7 @@ function kvRow(r={},ph='項目'){return`<div class="li kv"><input class="k" plac
 function add(where,html){$(where).insertAdjacentHTML('beforeend',html)}
 function fillPrice(sel,mode){
   const p=P(sel.value);if(!p)return;const tier=$('#tier')?.value;const v=p.prices[tier];
-  const inp=sel.parentNode.querySelector('.pr');if(v!=null)inp.value=v;else if(mode==='sell')inp.value='';
+  const inp=sel.parentNode.querySelector('.pr');if(mode==='sell'&&FREE.includes($('#ch')?.value))inp.value=0;else if(v!=null)inp.value=v;else if(mode==='sell')inp.value='';
   recalc();
 }
 function refillAll(mode){$$('#li .li').forEach(row=>{const s=row.querySelector('.pid');if(s.value)fillPrice(s,mode)})}
@@ -337,12 +339,12 @@ function vSell(){
   <p class="hint" style="text-align:center"><a href="#" onclick="month='';render();return false" style="color:var(--mute)">看全部月份</a></p>`;
 }
 function openSell(id){
-  const s=id?S.sales.find(x=>x.id===id):{date:today(),channel:CHANNELS[0],who:'',tier:(S.tiers.find(x=>x.kind==='team')||{}).id||S.cfg.sellTier,items:[{}],note:''};
+  const s=id?S.sales.find(x=>x.id===id):{date:today(),channel:CHANNELS[0],loc:'spot',who:'',tier:(S.tiers.find(x=>x.kind==='team')||{}).id||S.cfg.sellTier,items:[{}],note:''};
   openSheet(id?'編輯出貨':'新增出貨',`
   <div class="row2"><div><label>日期</label><input id="dt" type="date" value="${s.date}"></div><div><label>通路</label><select id="ch" onchange="chChange()">${CHANNELS.map(c=>`<option ${c===s.channel?'selected':''}>${c}</option>`).join('')}</select></div></div>
-  <div class="row2"><div><label>誰叫貨／客人</label><input id="who" list="wl2" value="${esc(s.who)}" placeholder="名字" onchange="const w=(S.cfg.whoTier||{})[this.value.trim()];if(w&&S.tiers.some(x=>x.id===w)){$('#ch').value='團隊叫貨';$('#tier').value=w;refillAll('sell')}"><datalist id="wl2">${[...new Set(S.sales.map(x=>x.who).filter(Boolean))].map(n=>`<option value="${esc(n)}">`).join('')}</datalist></div><div><label>價格級別</label><select id="tier" onchange="refillAll('sell')">${tierOpts(s.tier,'sell')}</select></div></div>
-  <label>從哪裡出貨</label>${locSel(s.loc||S.cfg.sellLoc)}
-  <div class="sec"><div class="hd">出貨品項<button class="btn ghost sm" onclick="add('#li',liRow('sell'))">＋ 品項</button></div><div class="lihd"><span>產品</span><span>數量</span><span>贈品</span><span>單價</span><span></span></div><div id="li">${(s.items.length?s.items:[{}]).map(r=>liRow('sell',r)).join('')}</div><div class="hint">選級別後自動帶入該級別的價格；「贈品」欄是送給對方的數量，會從庫存扣掉、不收錢。自用或送人的單價可以填 0</div></div>
+  <div class="row2"><div><label>夥伴／客人（選填）</label><input id="who" list="wl2" value="${esc(s.who)}" placeholder="名字" onchange="const w=(S.cfg.whoTier||{})[this.value.trim()];if(w&&S.tiers.some(x=>x.id===w)){if(!isTeam($('#ch').value)){$('#ch').value='團隊現貨';$('#loc').value='spot'}$('#tier').value=w;refillAll('sell')}"><datalist id="wl2">${[...new Set(S.sales.map(x=>x.who).filter(Boolean))].map(n=>`<option value="${esc(n)}">`).join('')}</datalist></div><div><label>價格級別</label><select id="tier" onchange="refillAll('sell')">${tierOpts(s.tier,'sell')}</select></div></div>
+  <label>從哪裡出貨</label>${locSel(s.loc||(s.channel==='團隊雲倉'?'cloud':'spot'))}
+  <div class="sec"><div class="hd">出貨品項<button class="btn ghost sm" onclick="add('#li',liRow('sell'))">＋ 品項</button></div><div class="lihd"><span>產品</span><span>數量</span><span>贈品</span><span>單價</span><span></span></div><div id="li">${(s.items.length?s.items:[{}]).map(r=>liRow('sell',r)).join('')}</div><div class="hint">選級別後自動帶入該級別的價格；「贈品」欄是送給對方的數量，會從庫存扣掉、不收錢。選「自用」或「行銷」時單價會自動變 0</div></div>
   <label style="display:flex;align-items:center;gap:8px;font-size:15px;color:var(--ink);margin-top:14px"><input id="paid" type="checkbox" style="width:22px;height:22px" ${s.paid||(!id&&false)?'checked':''}>已收款</label>
   <label>備註</label><textarea id="nt">${esc(s.note)}</textarea>
   <div id="sumbox" class="sum" data-mode="sell"></div>
@@ -350,13 +352,15 @@ function openSell(id){
   recalc();
 }
 function chChange(){const ch=$('#ch').value,t=$('#tier');const kind=S.tiers.find(x=>x.id===t.value)?.kind;
-  if(ch==='團隊叫貨'&&kind!=='team'){const f=S.tiers.find(x=>x.kind==='team');if(f){t.value=f.id;refillAll('sell')}}
-  else if(ch!=='團隊叫貨'&&kind==='team'){const f=S.tiers.find(x=>x.id===S.cfg.retailTier)||S.tiers.filter(x=>x.kind==='sell').pop();if(f){t.value=f.id;refillAll('sell')}}}
+  if(ch==='團隊現貨')$('#loc').value='spot';if(ch==='團隊雲倉')$('#loc').value='cloud';
+  if(isTeam(ch)&&kind!=='team'){const f=S.tiers.find(x=>x.kind==='team');if(f){t.value=f.id;refillAll('sell')}}
+  else if(!isTeam(ch)&&kind==='team'){const f=S.tiers.find(x=>x.id===S.cfg.sellTier&&x.kind==='sell')||S.tiers.filter(x=>x.kind==='sell').pop();if(f){t.value=f.id;refillAll('sell')}}
+  if(FREE.includes(ch))$$('#li .pr').forEach(i=>i.value=0);recalc()}
 function saveSell(id){
   const o={id:id||uid(),date:$('#dt').value||today(),channel:$('#ch').value,who:$('#who').value.trim(),tier:$('#tier').value,items:readItems('sell'),note:$('#nt').value.trim(),paid:$('#paid').checked,loc:$('#loc').value};S.cfg.sellLoc=o.loc;
   if(!o.items.length){toast('至少要填一個品項');return}
   if(id)S.sales=S.sales.map(x=>x.id===id?o:x);else S.sales.push(o);
-  if(o.channel!=='團隊叫貨')S.cfg.sellTier=o.tier;if(o.who&&o.channel==='團隊叫貨'){S.cfg.whoTier=S.cfg.whoTier||{};S.cfg.whoTier[o.who]=o.tier}save();closeSheet();render();toast('已儲存出貨');
+  if(!isTeam(o.channel)&&!FREE.includes(o.channel))S.cfg.sellTier=o.tier;if(o.who&&isTeam(o.channel)){S.cfg.whoTier=S.cfg.whoTier||{};S.cfg.whoTier[o.who]=o.tier}save();closeSheet();render();toast('已儲存出貨');
 }
 
 /* ---------- 借貨 ---------- */
@@ -419,11 +423,11 @@ function balData(){
   const amt=s=>s.items.reduce((x,i)=>x+i.qty*i.price,0);
   const cost=s=>s.items.reduce((x,i)=>x+(i.qty+num(i.gift))*(m[i.pid]?.avg||0),0);
   const ch={};sls.forEach(s=>{const c=ch[s.channel]||(ch[s.channel]={n:0,amt:0});c.n+=s.items.reduce((x,i)=>x+i.qty,0);c.amt+=amt(s)});
-  const who={};sls.filter(s=>s.channel==='團隊叫貨').forEach(s=>{const k=s.who||'（沒寫名字）';const w=who[k]||(who[k]={n:0,amt:0,paid:0,list:[]});w.n+=s.items.reduce((x,i)=>x+i.qty,0);w.amt+=amt(s);if(s.paid)w.paid+=amt(s);w.list.push(s)});
+  const who={};sls.filter(s=>isTeam(s.channel)).forEach(s=>{const k=s.who||'（沒寫名字）';const w=who[k]||(who[k]={n:0,amt:0,paid:0,list:[]});w.n+=s.items.reduce((x,i)=>x+i.qty,0);w.amt+=amt(s);if(s.paid)w.paid+=amt(s);w.list.push(s)});
   const sale=sls.reduce((x,s)=>x+amt(s),0),scost=sls.reduce((x,s)=>x+cost(s),0),unpaid=sls.filter(s=>!s.paid).reduce((x,s)=>x+amt(s),0);
   const spend=pt.goods+pt.mkt+pt.exp;
-  const grp={team:{n:0,amt:0,cost:0},sell:{n:0,amt:0,cost:0}};
-  sls.forEach(s=>{const k=S.tiers.find(t=>t.id===s.tier)?.kind;const g=grp[k];if(!g)return;g.n+=s.items.reduce((x,i)=>x+i.qty,0);g.amt+=amt(s);g.cost+=cost(s)});
+  const grp={team:{n:0,amt:0,cost:0},sell:{n:0,amt:0,cost:0},free:{n:0,amt:0,cost:0}};
+  sls.forEach(s=>{const k=FREE.includes(s.channel)?'free':S.tiers.find(t=>t.id===s.tier)?.kind;const g=grp[k];if(!g)return;g.n+=s.items.reduce((x,i)=>x+i.qty,0);g.amt+=amt(s);g.cost+=cost(s)});
   return{a,b,lbl,pt,ch,who,sale,scost,unpaid,spend,amt,grp};
 }
 function vBal(){
@@ -447,7 +451,8 @@ function vBal(){
       <div class="hint">${g.n} 件・營收 ${money(g.amt)}・成本 ${money(g.cost)}・毛利 ${money(g.amt-g.cost)}</div>
       <div style="height:8px;background:#EDE5DB;border-radius:4px;margin-top:6px;overflow:hidden"><div style="height:100%;width:${tot?g.amt/tot*100:0}%;background:${c}"></div></div><div class="hint">佔營收 ${pct(g.amt,tot)}</div></div>`;
     return row('夥伴叫貨（一級～實習）',d.grp.team,'var(--terra)')+row('零售（VIP～零售）',d.grp.sell,'var(--sage)')+
-    `<div style="display:flex;justify-content:space-between;padding-top:10px"><b>整體毛利率</b><b style="font-size:20px">${pct(d.sale-d.scost,d.sale)}</b></div><div class="hint">毛利率＝毛利÷營收。成本用你的進貨價算（總部送的贈品不攤低成本），你送出去的贈品也照進貨價算進成本</div>`})()}
+    (d.grp.free.n?`<div style="padding:10px 0;border-bottom:1px solid var(--line);display:flex;justify-content:space-between"><span><b>自用＋行銷</b><div class="hint">${d.grp.free.n} 件，不收錢，只算成本</div></span><b>${money(d.grp.free.cost)}</b></div>`:'')+
+    `<div style="display:flex;justify-content:space-between;padding-top:10px"><b>整體毛利率</b><b style="font-size:20px">${pct(d.sale-d.scost,d.sale)}</b></div><div class="hint">毛利率＝毛利÷營收；整體有扣掉自用和行銷的成本。成本用你的進貨價算（總部送的贈品不攤低成本），你送出去的贈品也照進貨價算進成本</div>`})()}
   </div>
   <h3>支出</h3><div class="card">
     <div class="prod"><div class="nm"><b>進貨貨款</b><small>進 ${d.pt.qty} 件・總部贈 ${d.pt.gq} 件</small></div><div class="num"><b style="font-size:16px">${money(d.pt.goods)}</b></div></div>
