@@ -180,7 +180,7 @@ function calc(){
     (pu.gifts||[]).forEach(x=>{if(x.pid){const r=g(x.pid);r.gift+=num(x.qty);r[l]+=num(x.qty)}});
   });
   S.sales.forEach(s=>{const l=L(s.loc);s.items.forEach(i=>{const r=g(i.pid);r.out+=num(i.qty);r.gout+=num(i.gift);r[l]-=num(i.qty)+num(i.gift)})});
-  S.loans.forEach(lo=>{const l=L(lo.loc);lo.items.forEach(i=>{const r=g(i.pid),q=num(i.qty)-num(i.ret);r.lent+=q;r[l]-=q;r['lent_'+l]=(r['lent_'+l]||0)+q})});
+  S.loans.forEach(lo=>{const l=L(lo.loc);lo.items.forEach(i=>{const r=g(i.pid),q=num(i.qty)-num(i.ret);if(lo.dir==='in'){r.borrow=(r.borrow||0)+q;r[l]+=q;return}r.lent+=q;r[l]-=q;r['lent_'+l]=(r['lent_'+l]||0)+q})});
   S.adjusts.forEach(a=>{const r=g(a.pid);r.adj+=num(a.diff);r[L(a.loc)]+=num(a.diff)});
   (S.rets||[]).forEach(x=>{const l=L(x.loc),sg=x.dir==='out'?-1:1;x.items.forEach(i=>{g(i.pid)[l]+=sg*num(i.qty)})});
   (S.transfers||[]).forEach(t=>t.items.forEach(i=>{const r=g(i.pid);r[L(t.from)]-=num(i.qty);r[L(t.to)]+=num(i.qty)}));
@@ -199,12 +199,12 @@ function puTotals(pu){
 function S0half(){try{return JSON.parse(localStorage.getItem('jlx-bal-mode'))||'all'}catch(e){return'all'}}
 /* ---------- 導覽 ---------- */
 const TABS=[['stock','▤','庫存'],['buy','＋','進貨'],['sell','↗','出貨'],['loan','⇄','借貨'],['bal','＄','結算'],['set','⚙','設定']];
-let stockLoc='spot',balM=today().slice(0,7),balH=S0half(),tab='stock',month=today().slice(0,7),stockMode='onhand',loanMode='open';
+let stockLoc='spot',balM=today().slice(0,7),balH=S0half(),tab='stock',month=today().slice(0,7),stockMode='onhand',loanMode='out';
 function renderNav(){$('#nav').innerHTML=TABS.map(([k,i,n])=>`<button class="${tab===k?'on':''}" onclick="go('${k}')"><b>${i}</b>${n}</button>`).join('')}
 function go(k){tab=k;render();window.scrollTo(0,0)}
 function render(){renderNav();({stock:vStock,buy:vBuy,sell:vSell,loan:vLoan,bal:vBal,set:vSet})[tab]();
-  const m=calc();let sp=0,cl=0,lent=0;for(const k in m){sp+=m[k].spot;cl+=m[k].cloud;lent+=m[k].lent}
-  $('#sub').textContent=`現貨 ${sp}・雲倉 ${cl}・借出 ${lent}・總數 ${sp+cl+lent}`;}
+  const m=calc();let sp=0,cl=0,lent=0,bw=0;for(const k in m){sp+=m[k].spot;cl+=m[k].cloud;lent+=m[k].lent;bw+=m[k].borrow||0}
+  $('#sub').textContent=`現貨 ${sp}・雲倉 ${cl}・借出 ${lent}・總數 ${sp+cl+lent}`+(bw?`（含借入 ${bw}）`:'');}
 
 /* ---------- 庫存 ---------- */
 function vStock(){
@@ -288,7 +288,8 @@ function vBuy(){
   const list=S.purchases.filter(p=>inMonth(p.date)).sort(byDate);
   const t=list.reduce((a,p)=>{const x=puTotals(p);a.goods+=x.goods;a.mkt+=x.mkt;a.exp+=x.exp;return a},{goods:0,mkt:0,exp:0});
   $('#view').innerHTML=`
-  <div class="bar"><input type="month" value="${month}" onchange="month=this.value;render()"><button class="btn" onclick="openBuy()">＋ 進貨</button><button class="btn sage" onclick="openRet()">＋ 還貨</button></div>
+  <div class="bar"><input type="month" value="${month}" onchange="month=this.value;render()"></div>
+  <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:12px"><button class="btn" onclick="openBuy()">＋ 進貨</button><button class="btn sage" onclick="openPick('out')">＋ 別人還貨</button><button class="btn sage" onclick="openLoan('','in')">＋ 我借貨</button></div>
   <div class="stats"><div class="stat"><span>貨款</span><b style="font-size:15px">${money(t.goods)}</b></div><div class="stat"><span>行銷</span><b style="font-size:15px">${money(t.mkt)}</b></div><div class="stat"><span>其他支出</span><b style="font-size:15px">${money(t.exp)}</b></div></div>
   ${list.length?list.map(p=>{const x=puTotals(p);return`<div class="card rec" onclick="openBuy('${p.id}')">
     <div class="top"><b>${p.date}</b><span class="money">${money(x.total)}</span></div>
@@ -345,7 +346,8 @@ function vSell(){
   const qty=list.reduce((a,s)=>a+s.items.reduce((b,i)=>b+i.qty,0),0);
   const amt=list.reduce((a,s)=>a+s.items.reduce((b,i)=>b+i.qty*i.price,0),0);const cm=calc();const cost=list.reduce((a,s)=>a+s.items.reduce((b,i)=>b+i.qty*(cm[i.pid]?.avg||0),0),0);
   $('#view').innerHTML=`
-  <div class="bar"><input type="month" value="${month}" onchange="month=this.value;render()"><button class="btn" onclick="openSell()">＋ 新增出貨</button></div>
+  <div class="bar"><input type="month" value="${month}" onchange="month=this.value;render()"></div>
+  <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:12px"><button class="btn" onclick="openSell()">＋ 出貨</button><button class="btn sage" onclick="openLoan('','out')">＋ 別人借貨</button><button class="btn sage" onclick="openPick('in')">＋ 我還貨</button></div>
   <div class="stats"><div class="stat"><span>出貨件數</span><b>${qty}</b></div><div class="stat"><span>銷售金額</span><b style="font-size:15px">${money(amt)}</b></div><div class="stat"><span>估計毛利</span><b style="font-size:15px">${money(amt-cost)}</b></div></div>
   ${list.length?list.map(s=>`<div class="card rec" onclick="openSell('${s.id}')"><div class="top"><b>${s.date}</b><span class="money">${money(s.items.reduce((b,i)=>b+i.qty*i.price,0))}</span></div><div><span class="tag t">${esc(s.channel)}</span><span class="tag">${esc(tname(s.tier))}</span><span class="tag">${lname(s.loc)}</span>${s.who?`<span class="tag">${esc(s.who)}</span>`:''}${s.paid?'<span class="tag">已收款</span>':'<span class="tag w">未收款</span>'}</div><div class="items">${s.items.map(i=>`${esc(pname(i.pid))}×${i.qty}${num(i.gift)?`<span style="color:var(--sage)">（贈${i.gift}）</span>`:''}`).join('、')}</div></div>`).join(''):'<div class="empty">這個月還沒有出貨紀錄</div>'}
   <p class="hint" style="text-align:center"><a href="#" onclick="month='';render();return false" style="color:var(--mute)">看全部月份</a></p>`;
@@ -377,42 +379,52 @@ function saveSell(id){
 
 /* ---------- 借貨 ---------- */
 const owe=l=>l.items.reduce((a,i)=>a+num(i.qty)-num(i.ret),0);
+const isIn=l=>l.dir==='in';
 function vLoan(){
-  const open=S.loans.filter(l=>owe(l)>0).sort(byDate),done=S.loans.filter(l=>owe(l)<=0).sort(byDate);
-  const list=loanMode==='open'?open:done;
-  const byWho={};open.forEach(l=>{byWho[l.who]=(byWho[l.who]||0)+owe(l)});
+  const outs=S.loans.filter(l=>!isIn(l)&&owe(l)>0).sort(byDate),ins=S.loans.filter(l=>isIn(l)&&owe(l)>0).sort(byDate),done=S.loans.filter(l=>owe(l)<=0).sort(byDate);
+  const list=loanMode==='in'?ins:loanMode==='done'?done:outs;
+  const sumWho=a=>{const o={};a.forEach(l=>{o[l.who]=(o[l.who]||0)+owe(l)});return Object.entries(o)};
+  const wo=sumWho(outs),wi=sumWho(ins);
   $('#view').innerHTML=`
-  <div class="bar"><button class="btn full" onclick="openLoan()">＋ 新增借貨</button></div>
-  ${Object.keys(byWho).length?`<div class="card"><div class="hint" style="margin-bottom:6px">誰還欠貨</div>${Object.entries(byWho).map(([w,n])=>`<span class="tag t" style="font-size:13px;padding:3px 10px;margin-bottom:4px">${esc(w)} ${n} 件</span>`).join('')}</div>`:''}
-  <div class="seg"><button class="${loanMode==='open'?'on':''}" onclick="loanMode='open';render()">還沒還（${open.length}）</button><button class="${loanMode==='done'?'on':''}" onclick="loanMode='done';render()">已還清（${done.length}）</button></div>
-  ${list.length?list.map(l=>`<div class="card"><div class="top" style="display:flex;justify-content:space-between;align-items:baseline"><b style="font-size:16px">${esc(l.who)}</b><span class="hint">${l.date}</span></div>
-    <div class="items" style="font-size:13px;margin-top:4px">${l.items.map(i=>`${esc(pname(i.pid))} 借${i.qty}${num(i.ret)?`・已還${i.ret}`:''}${num(i.qty)-num(i.ret)>0?` <b style="color:var(--terra)">欠${num(i.qty)-num(i.ret)}</b>`:' ✓'}`).join('<br>')}</div>
+  <div class="row2" style="margin-bottom:12px"><button class="btn" onclick="openLoan('','out')">＋ 別人借貨</button><button class="btn sage" onclick="openLoan('','in')">＋ 我借貨</button></div>
+  ${wo.length||wi.length?`<div class="card">${wo.length?`<div class="hint" style="margin-bottom:6px">別人欠我</div>${wo.map(([w,n])=>`<span class="tag t" style="font-size:13px;padding:3px 10px;margin-bottom:4px">${esc(w)} ${n} 件</span>`).join('')}`:''}${wi.length?`<div class="hint" style="margin:8px 0 6px">我欠別人</div>${wi.map(([w,n])=>`<span class="tag" style="font-size:13px;padding:3px 10px;margin-bottom:4px">${esc(w)} ${n} 件</span>`).join('')}`:''}</div>`:''}
+  <div class="seg">${[['out',`別人欠我（${outs.length}）`],['in',`我欠別人（${ins.length}）`],['done',`已還清（${done.length}）`]].map(([k,n])=>`<button class="${loanMode===k?'on':''}" onclick="loanMode='${k}';render()">${n}</button>`).join('')}</div>
+  ${list.length?list.map(loanCard).join(''):`<div class="empty">${loanMode==='in'?'目前沒有跟別人借貨':loanMode==='done'?'還沒有已還清的紀錄':'目前沒有借出去的貨'}</div>`}`;
+}
+function loanCard(l){const i_=isIn(l);return`<div class="card"><div class="top" style="display:flex;justify-content:space-between;align-items:baseline"><b style="font-size:16px">${i_?'我跟 '+esc(l.who)+' 借':esc(l.who)+' 跟我借'}</b><span class="hint">${l.date}</span></div>
+    <div><span class="tag t">${lname(l.loc)}</span></div>
+    <div class="items" style="font-size:13px;margin-top:4px">${l.items.map(i=>`${esc(pname(i.pid))} 借${i.qty}${num(i.ret)?`・已還${i.ret}`:''}${num(i.qty)-num(i.ret)>0?` <b style="color:var(--terra)">${i_?'我還欠':'欠'}${num(i.qty)-num(i.ret)}</b>`:' ✓'}`).join('<br>')}</div>
     ${l.note?`<div class="hint">${esc(l.note)}</div>`:''}
     ${(l.returns||[]).length?`<div class="hint" style="margin-top:4px">歸還：${l.returns.map(r=>`${r.date} ${esc(pname(r.pid))}×${r.qty}`).join('、')}</div>`:''}
-    <div class="acts" style="margin-top:10px">${owe(l)>0?`<button class="btn sage sm" onclick="openReturn('${l.id}')">登記歸還</button>`:''}<button class="btn ghost sm" onclick="openLoan('${l.id}')">編輯</button></div></div>`).join(''):`<div class="empty">${loanMode==='open'?'目前沒有借出去的貨':'還沒有已還清的紀錄'}</div>`}`;
-}
-function openLoan(id){
-  const l=id?S.loans.find(x=>x.id===id):{date:today(),who:'',items:[{}],note:''};
-  const names=[...new Set(S.loans.map(x=>x.who))];
-  openSheet(id?'編輯借貨':'新增借貨',`
-  <div class="row2"><div><label>日期</label><input id="dt" type="date" value="${l.date}"></div><div><label>借給誰</label><input id="who" list="wl" value="${esc(l.who)}"><datalist id="wl">${names.map(n=>`<option value="${esc(n)}">`).join('')}</datalist></div></div>
-  <div class="sec"><div class="hd">借出品項<button class="btn ghost sm" onclick="add('#li',liRow('loan'))">＋ 品項</button></div><div id="li">${(l.items.length?l.items:[{}]).map(r=>liRow('loan',r)).join('')}</div></div>
-  <label>從哪裡借出</label>${locSel(l.loc)}
+    <div class="acts" style="margin-top:10px">${owe(l)>0?`<button class="btn sage sm" onclick="openReturn('${l.id}')">${i_?'我還貨':'別人還貨'}</button>`:''}<button class="btn ghost sm" onclick="openLoan('${l.id}')">編輯</button></div></div>`}
+function openLoan(id,dir){
+  const l=id?S.loans.find(x=>x.id===id):{date:today(),dir:dir||'out',who:'',loc:'spot',items:[{}],note:''};
+  const i_=isIn(l);const names=[...new Set(S.loans.map(x=>x.who))];
+  openSheet((id?'編輯':'新增')+(i_?'我借貨':'別人借貨'),`
+  <div class="row2"><div><label>日期</label><input id="dt" type="date" value="${l.date}"></div><div><label>${i_?'跟誰借':'借給誰'}</label><input id="who" list="wl" value="${esc(l.who)}"><datalist id="wl">${names.map(n=>`<option value="${esc(n)}">`).join('')}</datalist></div></div>
+  <label>${i_?'借來放在':'從哪裡借出'}</label>${locSel(l.loc)}
+  <div class="sec"><div class="hd">${i_?'借入':'借出'}品項<button class="btn ghost sm" onclick="add('#li',liRow('loan'))">＋ 品項</button></div><div id="li">${(l.items.length?l.items:[{}]).map(r=>liRow('loan',r)).join('')}</div><div class="hint">${i_?'庫存會增加，不算進貨成本':'庫存會減少，不算銷售、不算成本'}</div></div>
   <label>備註（例如：預計什麼時候還）</label><input id="nt" value="${esc(l.note)}">
+  <input type="hidden" id="ldir" value="${i_?'in':'out'}">
   <div class="acts">${id?`<button class="btn del" onclick="armDelete(this,()=>{S.loans=S.loans.filter(x=>x.id!=='${id}');save();closeSheet();render()})">刪除</button>`:''}<button class="btn" onclick="saveLoan('${id||''}')">儲存</button></div>`);
 }
 function saveLoan(id){
-  const who=$('#who').value.trim();if(!who){toast('請填借給誰');return}
+  const who=$('#who').value.trim();if(!who){toast('請填對象');return}
   const items=readItems('loan');if(!items.length){toast('至少要填一個品項');return}
   const old=id?S.loans.find(x=>x.id===id):null;
   items.forEach(i=>{const o=old?.items.find(x=>x.pid===i.pid);i.ret=Math.min(num(o?.ret),i.qty)});
-  const o={id:id||uid(),date:$('#dt').value||today(),who,items,loc:$('#loc').value,note:$('#nt').value.trim(),returns:old?.returns||[]};
+  const o={id:id||uid(),dir:$('#ldir').value,date:$('#dt').value||today(),who,items,loc:$('#loc').value,note:$('#nt').value.trim(),returns:old?.returns||[]};
   if(id)S.loans=S.loans.map(x=>x.id===id?o:x);else S.loans.push(o);
-  save();closeSheet();render();toast('已儲存借貨');
+  save();closeSheet();render();toast('已儲存');
+}
+function openPick(dir){
+  const ls=S.loans.filter(l=>(dir==='in')===isIn(l)&&owe(l)>0).sort(byDate);
+  if(!ls.length){toast(dir==='in'?'目前沒有跟別人借的貨':'目前沒有人欠你貨');return}
+  openSheet(dir==='in'?'我還貨：選要還哪一筆':'別人還貨：選是哪一筆',`<div class="hint" style="margin-bottom:8px">點一筆借貨紀錄來登記歸還</div>${ls.map(l=>`<div class="card rec" onclick="openReturn('${l.id}')"><div class="top" style="display:flex;justify-content:space-between"><b>${esc(l.who)}</b><span class="hint">${l.date}・${lname(l.loc)}</span></div><div class="items">${l.items.filter(i=>num(i.qty)-num(i.ret)>0).map(i=>`${esc(pname(i.pid))} 欠${num(i.qty)-num(i.ret)}`).join('、')}</div></div>`).join('')}`);
 }
 function openReturn(id){
-  const l=S.loans.find(x=>x.id===id);
-  openSheet('登記歸還：'+l.who,`
+  const l=S.loans.find(x=>x.id===id);const i_=isIn(l);
+  openSheet((i_?'我還貨給 ':'別人還貨：')+l.who,`
   <label>歸還日期</label><input id="dt" type="date" value="${today()}">
   <div class="sec">${l.items.map((i,k)=>{const left=num(i.qty)-num(i.ret);return left>0?`<div class="li loan" style="grid-template-columns:1fr 80px"><div><b>${esc(pname(i.pid))}</b><div class="hint">還欠 ${left}</div></div><input class="rq" data-k="${k}" type="number" inputmode="numeric" min="0" max="${left}" value="${left}"></div>`:''}).join('')}</div>
   <div class="hint" style="margin-top:6px">只還一部分就改數字</div>
