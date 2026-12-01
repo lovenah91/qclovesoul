@@ -347,7 +347,7 @@ function saveBuy(id){
 function vSell(){
   const list=S.sales.filter(s=>inMonth(s.date)).sort(byDate);
   const qty=list.reduce((a,s)=>a+s.items.reduce((b,i)=>b+i.qty,0),0);
-  const amt=list.reduce((a,s)=>a+s.items.reduce((b,i)=>b+i.qty*i.price,0),0);const cm=calc();const cost=list.reduce((a,s)=>a+s.items.reduce((b,i)=>b+i.qty*(cm[i.pid]?.avg||0),0),0);
+  const bl=list.filter(s=>s.channel!==FAM);const amt=bl.reduce((a,s)=>a+s.items.reduce((b,i)=>b+i.qty*i.price,0),0);const cm=calc();const cost=bl.reduce((a,s)=>a+s.items.reduce((b,i)=>b+i.qty*(cm[i.pid]?.avg||0),0),0);
   $('#view').innerHTML=`
   <div class="bar"><input type="month" value="${month}" onchange="month=this.value;render()"></div>
   <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:12px"><button class="btn" onclick="openSell()">＋ 出貨</button><button class="btn sage" onclick="openLoan('','out')">＋ 別人借貨</button><button class="btn sage" onclick="openPick('in')">＋ 我還貨</button></div>
@@ -451,16 +451,18 @@ function balData(){
   const pt=pus.reduce((o,p)=>{const t=puTotals(p);o.goods+=t.goods;o.mkt+=t.mkt;o.exp+=t.exp;o.qty+=t.qty;o.gq+=t.gq;return o},{goods:0,mkt:0,exp:0,qty:0,gq:0});
   const amt=s=>s.items.reduce((x,i)=>x+i.qty*i.price,0);
   const cost=s=>s.items.reduce((x,i)=>x+i.qty*(m[i.pid]?.avg||0),0);
-  const ch={};sls.forEach(s=>{const c=ch[s.channel]||(ch[s.channel]={n:0,amt:0});c.n+=s.items.reduce((x,i)=>x+i.qty,0);c.amt+=amt(s)});
+  const famL=sls.filter(s=>s.channel===FAM),famAmt=famL.reduce((x,s)=>x+amt(s),0),famN=famL.reduce((x,s)=>x+s.items.reduce((y,i)=>y+i.qty,0),0);
+  const biz=sls.filter(s=>s.channel!==FAM);
+  const ch={};biz.forEach(s=>{const c=ch[s.channel]||(ch[s.channel]={n:0,amt:0});c.n+=s.items.reduce((x,i)=>x+i.qty,0);c.amt+=amt(s)});
   const who={};sls.filter(s=>isTeam(s.channel)).forEach(s=>{const k=s.who||'（沒寫名字）';const w=who[k]||(who[k]={n:0,amt:0,paid:0,list:[]});w.n+=s.items.reduce((x,i)=>x+i.qty,0);w.amt+=amt(s);if(s.paid)w.paid+=amt(s);w.list.push(s)});
-  const sale=sls.reduce((x,s)=>x+amt(s),0),scost=sls.reduce((x,s)=>x+cost(s),0),unpaid=sls.filter(s=>!s.paid).reduce((x,s)=>x+amt(s),0);
+  const sale=biz.reduce((x,s)=>x+amt(s),0),scost=biz.reduce((x,s)=>x+cost(s),0),unpaid=sls.filter(s=>!s.paid).reduce((x,s)=>x+amt(s),0);
   const spend=pt.goods+pt.mkt+pt.exp;
   const grp={team:{n:0,amt:0,cost:0},sell:{n:0,amt:0,cost:0},free:{n:0,amt:0,cost:0},buy:{n:0,amt:0,cost:0}};
   sls.forEach(s=>{const k=FREE.includes(s.channel)?'free':S.tiers.find(t=>t.id===s.tier)?.kind;const g=grp[k];if(!g)return;g.n+=s.items.reduce((x,i)=>x+i.qty,0);g.amt+=amt(s);g.cost+=cost(s)});
   const pp={};const gp=id=>pp[id]||(pp[id]={in:0,gin:0,out:0,gout:0});
   pus.forEach(p=>{p.items.forEach(i=>{const r=gp(i.pid);r.in+=num(i.qty);r.gin+=num(i.gift)});(p.gifts||[]).forEach(x=>{if(x.pid)gp(x.pid).gin+=num(x.qty)})});
   sls.forEach(s=>s.items.forEach(i=>{const r=gp(i.pid);r.out+=num(i.qty);r.gout+=num(i.gift)}));
-  return{a,b,lbl,pt,ch,who,sale,scost,unpaid,spend,amt,grp,pp};
+  return{a,b,lbl,pt,ch,who,sale,scost,unpaid,spend,amt,grp,pp,famAmt,famN};
 }
 function vBal(){
   const d=balData();
@@ -470,8 +472,9 @@ function vBal(){
   <div class="sum" style="margin-top:0">
     <div style="color:#CDBFB4;font-size:12px;margin-bottom:6px">${d.a} ～ ${d.b}</div>
     <div><span>銷售收入</span><span>${money(d.sale)}</span></div>
+    ${d.famAmt?`<div><span>家人（成本價）收回</span><span>${money(d.famAmt)}</span></div>`:''}
     <div><span>進貨＋行銷＋其他支出</span><span>−${money(d.spend)}</span></div>
-    <div class="tot"><span>這期現金進出</span><span>${money(d.sale-d.spend)}</span></div>
+    <div class="tot"><span>這期現金進出</span><span>${money(d.sale+d.famAmt-d.spend)}</span></div>
     <div style="color:#CDBFB4;margin-top:6px"><span>估計毛利（銷售−賣掉的貨成本）</span><span>${money(d.sale-d.scost)}</span></div>
     ${d.unpaid?`<div style="color:#EFA0B8"><span>還沒收到的錢</span><span>${money(d.unpaid)}</span></div>`:''}
   </div>
@@ -492,7 +495,7 @@ function vBal(){
       <div class="hint">${g.n} 件・營收 ${money(g.amt)}・成本 ${money(g.cost)}・毛利 ${money(g.amt-g.cost)}</div>
       <div style="height:8px;background:#EDE5DB;border-radius:4px;margin-top:6px;overflow:hidden"><div style="height:100%;width:${tot?g.amt/tot*100:0}%;background:${c}"></div></div><div class="hint">佔營收 ${pct(g.amt,tot)}</div></div>`;
     return row('夥伴叫貨（一級～實習）',d.grp.team,'var(--terra)')+row('零售（VIP～零售）',d.grp.sell,'var(--sage)')+
-    (d.grp.buy.n?`<div style="padding:10px 0;border-bottom:1px solid var(--line);display:flex;justify-content:space-between"><span><b>家人（成本價）</b><div class="hint">${d.grp.buy.n} 件，照皇家價收，不賺錢</div></span><b>${money(d.grp.buy.amt)}</b></div>`:'')+
+    (d.grp.buy.n?`<div style="padding:10px 0;border-bottom:1px solid var(--line);display:flex;justify-content:space-between"><span><b>家人（成本價）</b><div class="hint">${d.grp.buy.n} 件，照皇家價收回，不算銷售額</div></span><b>${money(d.grp.buy.amt)}</b></div>`:'')+
     (d.grp.free.n?`<div style="padding:10px 0;border-bottom:1px solid var(--line);display:flex;justify-content:space-between"><span><b>自用＋行銷</b><div class="hint">${d.grp.free.n} 件，不收錢，只算成本</div></span><b>${money(d.grp.free.cost)}</b></div>`:'')+
     `<div style="display:flex;justify-content:space-between;padding-top:10px"><b>整體毛利率</b><b style="font-size:20px">${pct(d.sale-d.scost,d.sale)}</b></div><div class="hint">毛利率＝毛利÷營收；整體有扣掉自用和行銷的成本。成本用你的進貨價算；活動贈品（公司送你的、你送夥伴的）都不算成本</div>`})()}
   </div>
@@ -510,7 +513,7 @@ function vBal(){
 function togglePaid(id){const s=S.sales.find(x=>x.id===id);s.paid=!s.paid;save();render()}
 function copyBal(){
   const d=balData();
-  const t=[`婕樂纖結算 ${d.a}～${d.b}`,`銷售收入 ${money(d.sale)}`,`進貨貨款 ${money(d.pt.goods)}`,`行銷支出 ${money(d.pt.mkt)}`,`其他支出 ${money(d.pt.exp)}`,`現金進出 ${money(d.sale-d.spend)}`,`估計毛利 ${money(d.sale-d.scost)}（${d.sale?Math.round((d.sale-d.scost)/d.sale*1000)/10:0}%）`,`夥伴叫貨 ${money(d.grp.team.amt)}・毛利率 ${d.grp.team.amt?Math.round((d.grp.team.amt-d.grp.team.cost)/d.grp.team.amt*1000)/10:0}%`,`零售 ${money(d.grp.sell.amt)}・毛利率 ${d.grp.sell.amt?Math.round((d.grp.sell.amt-d.grp.sell.cost)/d.grp.sell.amt*1000)/10:0}%`,`未收款 ${money(d.unpaid)}`,(()=>{const m=calc();let sp=0,cl=0,le=0;for(const k in m){sp+=m[k].spot;cl+=m[k].cloud;le+=m[k].lent}return`庫存總數 ${sp+cl+le}（現貨 ${sp}・雲倉 ${cl}・借出 ${le}）`})(),'','',...(()=>{const m=calc();return S.products.filter(p=>{const r=m[p.id];return d.pp[p.id]||r.spot||r.cloud||r.lent}).map(p=>{const r=m[p.id],q=d.pp[p.id]||{in:0,gin:0,out:0,gout:0};return`${p.name}｜進${q.in+q.gin} 出${q.out+q.gout}｜現貨${r.spot} 雲倉${r.cloud}${r.lent?' 借出'+r.lent:''} 總數${r.spot+r.cloud+r.lent}`})})(),'',...Object.entries(d.who).map(([w,v])=>`${w}：${v.n}件 ${money(v.amt)}（未收 ${money(v.amt-v.paid)}）`)].join('\n');
+  const t=[`婕樂纖結算 ${d.a}～${d.b}`,`銷售收入 ${money(d.sale)}`,`進貨貨款 ${money(d.pt.goods)}`,`行銷支出 ${money(d.pt.mkt)}`,`其他支出 ${money(d.pt.exp)}`,...(d.famAmt?[`家人（成本價）收回 ${money(d.famAmt)}`]:[]),`現金進出 ${money(d.sale+d.famAmt-d.spend)}`,`估計毛利 ${money(d.sale-d.scost)}（${d.sale?Math.round((d.sale-d.scost)/d.sale*1000)/10:0}%）`,`夥伴叫貨 ${money(d.grp.team.amt)}・毛利率 ${d.grp.team.amt?Math.round((d.grp.team.amt-d.grp.team.cost)/d.grp.team.amt*1000)/10:0}%`,`零售 ${money(d.grp.sell.amt)}・毛利率 ${d.grp.sell.amt?Math.round((d.grp.sell.amt-d.grp.sell.cost)/d.grp.sell.amt*1000)/10:0}%`,`未收款 ${money(d.unpaid)}`,(()=>{const m=calc();let sp=0,cl=0,le=0;for(const k in m){sp+=m[k].spot;cl+=m[k].cloud;le+=m[k].lent}return`庫存總數 ${sp+cl+le}（現貨 ${sp}・雲倉 ${cl}・借出 ${le}）`})(),'','',...(()=>{const m=calc();return S.products.filter(p=>{const r=m[p.id];return d.pp[p.id]||r.spot||r.cloud||r.lent}).map(p=>{const r=m[p.id],q=d.pp[p.id]||{in:0,gin:0,out:0,gout:0};return`${p.name}｜進${q.in+q.gin} 出${q.out+q.gout}｜現貨${r.spot} 雲倉${r.cloud}${r.lent?' 借出'+r.lent:''} 總數${r.spot+r.cloud+r.lent}`})})(),'',...Object.entries(d.who).map(([w,v])=>`${w}：${v.n}件 ${money(v.amt)}（未收 ${money(v.amt-v.paid)}）`)].join('\n');
   navigator.clipboard?.writeText(t).then(()=>toast('已複製'),()=>toast('複製失敗'));
 }
 
