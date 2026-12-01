@@ -523,9 +523,6 @@ function vSet(){
   <div class="card"><b>價目總表</b><div class="grid" style="margin-top:8px"><table><tr><th>產品</th>${S.tiers.map(t=>`<th>${esc(t.name)}</th>`).join('')}</tr>${S.products.map(p=>`<tr><td>${esc(p.name)}</td>${S.tiers.map(t=>`<td>${p.prices[t.id]??'—'}</td>`).join('')}</tr>`).join('')}</table></div></div>
   <div class="card"><div style="display:flex;justify-content:space-between;align-items:center"><b>級別</b><button class="btn ghost sm" onclick="addTier()">＋ 級別</button></div>
     ${S.tiers.map(t=>`<div class="li kv" style="grid-template-columns:1fr 80px 70px;margin-top:6px"><input value="${esc(t.name)}" onchange="S.tiers.find(x=>x.id==='${t.id}').name=this.value.trim()||'未命名';save()"><select onchange="S.tiers.find(x=>x.id==='${t.id}').kind=this.value;save()"><option value="buy" ${(t.kind||'buy')==='buy'?'selected':''}>我的進價</option><option value="team" ${t.kind==='team'?'selected':''}>夥伴叫貨</option><option value="sell" ${t.kind==='sell'?'selected':''}>零售價</option></select><button class="btn del sm" onclick="armDelete(this,()=>{delTier('${t.id}')})">刪除</button></div>`).join('')}</div>
-  <div class="card"><b>匯入 Excel 資料</b><div class="hint" style="margin:4px 0 10px">${S.sales.some(x=>x.src)?`已匯入 ${S.sales.filter(x=>x.src).length} 筆 Excel 出貨紀錄`:'選我給你的「婕樂纖_Excel匯入.json」檔案'}</div>
-    <div class="acts" style="margin-top:0"><button class="btn sage" onclick="$('#impx').click()">匯入檔案</button>${S.sales.some(x=>x.src)||S.adjusts.some(x=>x.src)?`<button class="btn del" onclick="armDelete(this,()=>{delImport();toast('已刪除匯入的資料')})">刪除匯入的資料</button>`:''}</div>
-    <input id="impx" type="file" accept=".json,application/json" style="display:none" onchange="importExcel(this)"></div>
   <div class="card"><b>備份</b><div class="hint" style="margin:4px 0 10px">資料只存在這支手機的瀏覽器裡。建議每個月匯出一次備份，換手機時再匯入。</div>
     <div class="acts" style="margin-top:0"><button class="btn sage" onclick="exportData()">匯出備份</button><button class="btn ghost" onclick="$('#imp').click()">匯入備份</button></div>
     <button class="btn ghost full" style="margin-top:8px" onclick="exportCSV()">匯出庫存表（Excel 可開）</button>
@@ -562,24 +559,6 @@ function importData(inp){
   rd.readAsText(f);
 }
 function delImport(){['sales','adjusts'].forEach(k=>S[k]=S[k].filter(x=>!x.src));save();render()}
-function importExcel(inp){
-  const f=inp.files[0];if(!f)return;const rd=new FileReader();
-  rd.onload=()=>{try{const d=JSON.parse(rd.result);if(d.type!=='jlx-import')throw 0;
-    ['sales','adjusts'].forEach(k=>S[k]=S[k].filter(x=>x.src!==d.src));
-    const pid=i=>(S.products.find(p=>p.name===d.products[i])||S.products[i]||{}).id;
-    const tid=n=>S.tiers.find(t=>t.name===n)?.id;
-    let n=0;
-    d.sales.forEach(x=>{const t=tid(x.tier);const items=x.items.map(([i,q])=>{const p=pid(i);const pr=P(p)?.prices?.[t]??0;return{pid:p,qty:q,gift:0,price:pr}}).filter(i=>i.pid);
-      if(!items.length)return;const sum=items.reduce((a,i)=>a+i.qty*i.price,0);
-      if(x.amt!=null&&Math.abs(sum-x.amt)>0.5){const it=items[0];it.price=Math.round((it.price+(x.amt-sum)/it.qty)*100)/100}
-      S.sales.push({id:uid(),src:d.src,date:x.date,channel:x.channel,who:x.who||'',tier:t||S.cfg.sellTier,loc:'spot',items,note:x.note||'',paid:true});n++});
-    const m=calc();
-    d.stock.forEach(([i,sp,cl])=>{const p=pid(i);if(!p)return;const r=m[p]||{spot:0,cloud:0};
-      if(sp-r.spot)S.adjusts.push({id:uid(),src:d.src,date:d.stockDate,pid:p,diff:sp-r.spot,loc:'spot',note:'Excel 盤點開帳'});
-      if(cl-r.cloud)S.adjusts.push({id:uid(),src:d.src,date:d.stockDate,pid:p,diff:cl-r.cloud,loc:'cloud',note:'Excel 盤點開帳'})});
-    save();render();toast(`已匯入 ${n} 筆出貨＋庫存`)}catch(e){toast('檔案格式不對')}inp.value=''};
-  rd.readAsText(f);
-}
 function load2(){['purchases','sales','loans','adjusts','transfers','rets'].forEach(k=>{if(!Array.isArray(S[k]))S[k]=[]});if(!S.cfg)S.cfg={}}
 
 /* ---------- 底部面板 ---------- */
