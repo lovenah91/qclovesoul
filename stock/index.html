@@ -126,8 +126,7 @@ const PRICE_TABLE=[
 ['葉黃素',[500,570,640,695,720,840,900,990,1080]],
 ['葉黃果凍',[320,365,410,440,455,530,600,630,680]],
 ['9國英雄',[320,365,410,440,455,530,600,630,680]],
-['正冠茶',[440,510,580,635,660,780,830,900,990]],
-['面膜(片)',[72,null,null,null,null,null,150,150,150]]
+['正冠茶',[440,510,580,635,660,780,830,900,990]]
 ];
 const CHANNELS=['團隊叫貨','蝦皮','私訊／客人','自用','送人／試吃','其他'];
 
@@ -146,6 +145,8 @@ function load(){
   ['purchases','sales','loans','adjusts','tiers','products'].forEach(k=>{if(!Array.isArray(S[k]))S[k]=[]});
   if(!S.cfg)S.cfg={};
   const RN={'髮樂體':'法樂蓬','髮樂蓬':'法樂蓬','髮樂養':'法樂養','髮樂菈':'法樂原液','髮樂原液':'法樂原液'};S.products.forEach(p=>{if(RN[p.name])p.name=RN[p.name]});
+  const used=id=>S.purchases.some(x=>x.items.some(i=>i.pid===id)||(x.gifts||[]).some(i=>i.pid===id))||S.sales.some(x=>x.items.some(i=>i.pid===id))||S.loans.some(x=>x.items.some(i=>i.pid===id))||S.adjusts.some(x=>x.pid===id);
+  S.products=S.products.filter(p=>!(p.name==='面膜(片)'&&!used(p.id)));
 }
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){toast('無法儲存，請記得匯出備份')}}
 
@@ -442,8 +443,8 @@ function copyBal(){
 /* ---------- 設定 ---------- */
 function vSet(){
   $('#view').innerHTML=`
-  <div class="card"><b>我的預設級別</b>
-    <div class="row2"><div><label>我的進貨價</label><select onchange="S.cfg.buyTier=this.value;save();render()">${tierOpts(S.cfg.buyTier,'buy')}</select></div><div><label>零售預設價格</label><select onchange="S.cfg.sellTier=this.value;save()">${tierOpts(S.cfg.sellTier,'sell')}</select></div></div></div>
+  <div class="card"><b>預設價格</b>
+    <label>零售預設價格</label><select onchange="S.cfg.sellTier=this.value;save()">${tierOpts(S.cfg.sellTier,'sell')}</select></div>
   <div class="card"><div style="display:flex;justify-content:space-between;align-items:center"><b>產品與價目</b><button class="btn ghost sm" onclick="openProd()">＋ 產品</button></div>
     <div class="hint" style="margin:4px 0 8px">點產品可以改名稱、價格、補貨提醒</div>
     ${S.products.map(p=>`<div class="prod rec" onclick="openProd('${p.id}')"><div class="nm"><b>${esc(p.name)}</b><small>${esc(tname(S.cfg.buyTier))} ${p.prices[S.cfg.buyTier]!=null?money(p.prices[S.cfg.buyTier]):'—'}${p.alert?`・剩 ${p.alert} 個提醒`:''}</small></div><span class="hint">›</span></div>`).join('')}</div>
