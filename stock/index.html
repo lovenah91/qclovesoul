@@ -198,16 +198,17 @@ function puTotals(pu){
 
 function S0half(){try{return JSON.parse(localStorage.getItem('jlx-bal-mode'))||'all'}catch(e){return'all'}}
 /* ---------- 導覽 ---------- */
-const TABS=[['stock','▤','庫存'],['buy','＋','進貨'],['sell','↗','出貨'],['loan','⇄','借貨'],['bal','＄','結算'],['set','⚙','設定']];
+const TABS=[['stock','▤','庫存'],['buy','＋','進貨'],['sell','↗','出貨'],['bal','＄','結算'],['set','⚙','設定']];
 let stockLoc='spot',balM=today().slice(0,7),balH=S0half(),tab='stock',month=today().slice(0,7),stockMode='onhand',loanMode='out';
 function renderNav(){$('#nav').innerHTML=TABS.map(([k,i,n])=>`<button class="${tab===k?'on':''}" onclick="go('${k}')"><b>${i}</b>${n}</button>`).join('')}
 function go(k){tab=k;render();window.scrollTo(0,0)}
-function render(){renderNav();({stock:vStock,buy:vBuy,sell:vSell,loan:vLoan,bal:vBal,set:vSet})[tab]();
+function render(){renderNav();({stock:vStock,buy:vBuy,sell:vSell,bal:vBal,set:vSet})[tab]();
   const m=calc();let sp=0,cl=0,lent=0,bw=0;for(const k in m){sp+=m[k].spot;cl+=m[k].cloud;lent+=m[k].lent;bw+=m[k].borrow||0}
   $('#sub').textContent=`現貨 ${sp}・雲倉 ${cl}・借出 ${lent}・總數 ${sp+cl+lent}`+(bw?`（含借入 ${bw}）`:'');}
 
 /* ---------- 庫存 ---------- */
 function vStock(){
+  if(stockLoc==='loan')return vLoan();
   const m=calc();let on=0,lent=0,val=0,sp=0,cl=0;
   S.products.forEach(p=>{const r=m[p.id];on+=r.onhand;sp+=r.spot;cl+=r.cloud;lent+=r.lent;val+=Math.max(r.onhand+r.lent,0)*r.avg});
   const L=stockLoc,isAll=L==='all';
@@ -215,7 +216,7 @@ function vStock(){
   const list=S.products.filter(p=>stockMode==='all'||qOf(m[p.id])!==0||lOf(m[p.id])!==0);
   $('#view').innerHTML=`
   <div class="stats" style="grid-template-columns:repeat(4,1fr)"><div class="stat"><span>現貨</span><b>${sp}</b></div><div class="stat"><span>雲倉</span><b>${cl}</b></div><div class="stat"><span>借出中</span><b>${lent}</b></div><div class="stat"><span>總數</span><b>${on+lent}</b></div></div>
-  <div class="seg">${[['spot','現貨'],['cloud','雲倉'],['all','總覽']].map(([k,n])=>`<button class="${L===k?'on':''}" onclick="stockLoc='${k}';render()">${n}</button>`).join('')}</div>
+  <div class="seg">${[['spot','現貨'],['cloud','雲倉'],['all','總覽'],['loan','借貨']].map(([k,n])=>`<button class="${L===k?'on':''}" onclick="stockLoc='${k}';render()">${n}</button>`).join('')}</div>
   <div class="bar" style="justify-content:space-between"><span class="hint">庫存成本（含借出） <b style="color:var(--ink);font-size:15px">${money(val)}</b></span><label style="margin:0;display:flex;gap:6px;align-items:center;font-size:13px"><input type="checkbox" style="width:18px;height:18px" ${stockMode==='all'?'checked':''} onchange="stockMode=this.checked?'all':'onhand';render()">顯示全部產品</label></div>
   <div class="card">${list.length?list.map(p=>{const r=m[p.id];const low=p.alert&&r.onhand<=p.alert;
     if(isAll)return`<div class="prod"><div class="nm"><b>${esc(p.name)}</b>${low?'<small><span class="tag w">該補貨了</span></small>':''}</div>
@@ -386,7 +387,8 @@ function vLoan(){
   const sumWho=a=>{const o={};a.forEach(l=>{o[l.who]=(o[l.who]||0)+owe(l)});return Object.entries(o)};
   const wo=sumWho(outs),wi=sumWho(ins);
   $('#view').innerHTML=`
-  <div class="row2" style="margin-bottom:12px"><button class="btn" onclick="openLoan('','out')">＋ 別人借貨</button><button class="btn sage" onclick="openLoan('','in')">＋ 我借貨</button></div>
+  <div class="seg">${[['spot','現貨'],['cloud','雲倉'],['all','總覽'],['loan','借貨']].map(([k,n])=>`<button class="${stockLoc===k?'on':''}" onclick="stockLoc='${k}';render()">${n}</button>`).join('')}</div>
+  <div class="hint" style="margin:-4px 4px 10px">新增借貨：出貨頁「別人借貨」、進貨頁「我借貨」</div>
   ${wo.length||wi.length?`<div class="card">${wo.length?`<div class="hint" style="margin-bottom:6px">別人跟我借</div>${wo.map(([w,n])=>`<span class="tag t" style="font-size:13px;padding:3px 10px;margin-bottom:4px">${esc(w)} ${n} 件</span>`).join('')}`:''}${wi.length?`<div class="hint" style="margin:8px 0 6px">我跟別人借</div>${wi.map(([w,n])=>`<span class="tag" style="font-size:13px;padding:3px 10px;margin-bottom:4px">${esc(w)} ${n} 件</span>`).join('')}`:''}</div>`:''}
   <div class="seg">${[['out',`別人跟我借（${outs.length}）`],['in',`我跟別人借（${ins.length}）`],['done',`已還清（${done.length}）`]].map(([k,n])=>`<button class="${loanMode===k?'on':''}" onclick="loanMode='${k}';render()">${n}</button>`).join('')}</div>
   ${list.length?list.map(loanCard).join(''):`<div class="empty">${loanMode==='in'?'目前沒有跟別人借貨':loanMode==='done'?'還沒有已還清的紀錄':'目前沒有借出去的貨'}</div>`}`;
