@@ -266,9 +266,7 @@ function fillPrice(sel,mode){
   const inp=sel.parentNode.querySelector('.pr');if(mode==='sell'&&FREE.includes($('#ch')?.value))inp.value=0;else if(v!=null)inp.value=v;else if(mode==='sell')inp.value='';
   recalc();
 }
-function autoGift(q){const row=q.parentNode,g=row.querySelector('.gq');if(!g||g.dataset.m)return;
-  const ch=$('#ch')?.value;if(ch!==undefined&&!isTeam(ch))return;
-  const n=Math.floor(num(q.value)/3);g.value=n||''}
+function autoGift(q){}
 function refillAll(mode){$$('#li .li').forEach(row=>{const s=row.querySelector('.pid');if(s.value)fillPrice(s,mode)})}
 function readItems(mode){return $$('#li .li').map(row=>{const o={pid:row.querySelector('.pid').value,qty:num(row.querySelector('.qty').value)};const gq=row.querySelector('.gq');if(gq)o.gift=num(gq.value);const pr=row.querySelector('.pr');if(pr)o[mode==='buy'?'cost':'price']=num(pr.value);return o}).filter(i=>i.pid&&(i.qty>0||i.gift>0))}
 function readGifts(){return $$('#gf .li').map(row=>{const v=row.querySelector('.pid').value;return{pid:v&&v!=='__o'?v:null,name:v==='__o'?row.querySelector('.oth').value.trim():'',qty:num(row.querySelector('.qty').value),value:num(row.querySelector('.val').value)}}).filter(g=>(g.pid||g.name)&&g.qty>0)}
@@ -327,7 +325,7 @@ function openBuy(id){
   const p=id?S.purchases.find(x=>x.id===id):{date:today(),loc:S.cfg.buyLoc||'cloud',tier:S.cfg.buyTier,items:[{}],gifts:[],mkt:[],exp:[],note:''};
   openSheet(id?'編輯進貨':'新增進貨',`
   <div class="row2"><div><label>日期</label><input id="dt" type="date" value="${p.date}"></div><div><label>放在</label>${locSel(p.loc)}</div></div><select id="tier" style="display:none">${tierOpts(p.tier,'buy')}</select>
-  <div class="sec"><div class="hd">進貨品項<button class="btn ghost sm" onclick="add('#li',liRow('buy'))">＋ 品項</button></div><div class="lihd"><span>產品</span><span>數量</span><span>贈品</span><span>進價</span><span></span></div><div id="li">${(p.items.length?p.items:[{}]).map(r=>liRow('buy',r)).join('')}</div><div class="hint">選產品後自動帶入你的進價；「贈品」欄會照買三送一自動算，會加進庫存但不算錢，也可以手動改</div></div>
+  <div class="sec"><div class="hd">進貨品項<button class="btn ghost sm" onclick="add('#li',liRow('buy'))">＋ 品項</button></div><div class="lihd"><span>產品</span><span>數量</span><span>贈品</span><span>進價</span><span></span></div><div id="li">${(p.items.length?p.items:[{}]).map(r=>liRow('buy',r)).join('')}</div><div class="hint">選產品後自動帶入你的進價；「贈品」欄填公司送的數量，會加進庫存但不算錢</div></div>
   <div class="sec"><div class="hd">🎁 其他贈品<button class="btn ghost sm" onclick="add('#gf',giftRow())">＋ 贈品</button></div><div id="gf">${(p.gifts||[]).map(giftRow).join('')}</div><div class="hint">不在上面品項裡的贈品記在這裡。選產品清單裡的也會進庫存；選「其他」（例如攪拌杯、小禮物）只記錄</div></div>
   <div class="sec"><div class="hd">📣 行銷紀錄<button class="btn ghost sm" onclick="add('#mk',kvRow({},'活動／廣告名稱'))">＋ 行銷</button></div><div id="mk">${(p.mkt||[]).map(r=>kvRow(r,'活動／廣告名稱')).join('')}</div></div>
   <div class="sec"><div class="hd">💸 其他支出<button class="btn ghost sm" onclick="add('#ex',kvRow({},'運費、包材…'))">＋ 支出</button></div><div id="ex">${(p.exp||[]).map(r=>kvRow(r,'運費、包材…')).join('')}</div></div>
@@ -361,7 +359,7 @@ function openSell(id){
   <div class="row2"><div><label>日期</label><input id="dt" type="date" value="${s.date}"></div><div><label>通路</label><select id="ch" onchange="chChange()">${CHANNELS.map(c=>`<option ${c===s.channel?'selected':''}>${c}</option>`).join('')}</select></div></div>
   <div class="row2"><div><label>夥伴／客人（選填）</label><input id="who" list="wl2" value="${esc(s.who)}" placeholder="名字" onchange="const w=(S.cfg.whoTier||{})[this.value.trim()];if(w&&S.tiers.some(x=>x.id===w)){if(!isTeam($('#ch').value)){$('#ch').value='團隊現貨';$('#loc').value='spot'}$('#tier').value=w;refillAll('sell')}"><datalist id="wl2">${[...new Set(S.sales.map(x=>x.who).filter(Boolean))].map(n=>`<option value="${esc(n)}">`).join('')}</datalist></div><div><label>價格級別</label><select id="tier" onchange="refillAll('sell')">${tierOpts(s.tier,'sell')}</select></div></div>
   <label>從哪裡出貨</label>${locSel(s.loc||(s.channel==='團隊雲倉'?'cloud':'spot'))}
-  <div class="sec"><div class="hd">出貨品項<button class="btn ghost sm" onclick="add('#li',liRow('sell'))">＋ 品項</button></div><div class="lihd"><span>產品</span><span>數量</span><span>贈品</span><span>單價</span><span></span></div><div id="li">${(s.items.length?s.items:[{}]).map(r=>liRow('sell',r)).join('')}</div><div class="hint">選級別後自動帶入該級別的價格；團隊叫貨的「贈品」欄會照買三送一自動算，會從庫存扣掉，但不算你的成本，也可以手動改。選「自用」或「行銷」時單價會自動變 0</div></div>
+  <div class="sec"><div class="hd">出貨品項<button class="btn ghost sm" onclick="add('#li',liRow('sell'))">＋ 品項</button></div><div class="lihd"><span>產品</span><span>數量</span><span>贈品</span><span>單價</span><span></span></div><div id="li">${(s.items.length?s.items:[{}]).map(r=>liRow('sell',r)).join('')}</div><div class="hint">選級別後自動帶入該級別的價格；「贈品」欄填這次活動送的數量，會從庫存扣掉，但不算你的成本。選「自用」或「行銷」時單價會自動變 0</div></div>
   <label style="display:flex;align-items:center;gap:8px;font-size:15px;color:var(--ink);margin-top:14px"><input id="paid" type="checkbox" style="width:22px;height:22px" ${s.paid||(!id&&false)?'checked':''}>已收款</label>
   <label>備註</label><textarea id="nt">${esc(s.note)}</textarea>
   <div id="sumbox" class="sum" data-mode="sell"></div>
@@ -492,7 +490,7 @@ function vBal(){
       <div style="height:8px;background:#EDE5DB;border-radius:4px;margin-top:6px;overflow:hidden"><div style="height:100%;width:${tot?g.amt/tot*100:0}%;background:${c}"></div></div><div class="hint">佔營收 ${pct(g.amt,tot)}</div></div>`;
     return row('夥伴叫貨（一級、三級督導～實習）',d.grp.team,'var(--terra)')+row('零售（VIP～零售）',d.grp.sell,'var(--sage)')+
     (d.grp.free.n?`<div style="padding:10px 0;border-bottom:1px solid var(--line);display:flex;justify-content:space-between"><span><b>自用＋行銷</b><div class="hint">${d.grp.free.n} 件，不收錢，只算成本</div></span><b>${money(d.grp.free.cost)}</b></div>`:'')+
-    `<div style="display:flex;justify-content:space-between;padding-top:10px"><b>整體毛利率</b><b style="font-size:20px">${pct(d.sale-d.scost,d.sale)}</b></div><div class="hint">毛利率＝毛利÷營收；整體有扣掉自用和行銷的成本。成本用你的進貨價算；買三送一的贈品（公司送你的、你送夥伴的）都不算成本</div>`})()}
+    `<div style="display:flex;justify-content:space-between;padding-top:10px"><b>整體毛利率</b><b style="font-size:20px">${pct(d.sale-d.scost,d.sale)}</b></div><div class="hint">毛利率＝毛利÷營收；整體有扣掉自用和行銷的成本。成本用你的進貨價算；活動贈品（公司送你的、你送夥伴的）都不算成本</div>`})()}
   </div>
   <h3>支出</h3><div class="card">
     <div class="prod"><div class="nm"><b>進貨貨款</b><small>進 ${d.pt.qty} 件・總部贈 ${d.pt.gq} 件</small></div><div class="num"><b style="font-size:16px">${money(d.pt.goods)}</b></div></div>
