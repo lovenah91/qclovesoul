@@ -169,7 +169,7 @@ function calc(){
   const m={};const g=id=>m[id]||(m[id]={in:0,gift:0,out:0,gout:0,lent:0,adj:0,costQ:0,costS:0});
   S.products.forEach(p=>g(p.id));
   S.purchases.forEach(pu=>{
-    pu.items.forEach(i=>{const r=g(i.pid);r.in+=num(i.qty);r.gift+=num(i.gift);r.costQ+=num(i.qty)+num(i.gift);r.costS+=num(i.qty)*num(i.cost)});
+    pu.items.forEach(i=>{const r=g(i.pid);r.in+=num(i.qty);r.gift+=num(i.gift);r.costQ+=num(i.qty);r.costS+=num(i.qty)*num(i.cost)});
     (pu.gifts||[]).forEach(x=>{if(x.pid)g(x.pid).gift+=num(x.qty)});
   });
   S.sales.forEach(s=>s.items.forEach(i=>{const r=g(i.pid);r.out+=num(i.qty);r.gout+=num(i.gift)}));
@@ -419,7 +419,7 @@ function vBal(){
       <div class="hint">${g.n} 件・營收 ${money(g.amt)}・成本 ${money(g.cost)}・毛利 ${money(g.amt-g.cost)}</div>
       <div style="height:8px;background:#EDE5DB;border-radius:4px;margin-top:6px;overflow:hidden"><div style="height:100%;width:${tot?g.amt/tot*100:0}%;background:${c}"></div></div><div class="hint">佔營收 ${pct(g.amt,tot)}</div></div>`;
     return row('夥伴叫貨（一級～實習）',d.grp.team,'var(--terra)')+row('零售（VIP～零售）',d.grp.sell,'var(--sage)')+
-    `<div style="display:flex;justify-content:space-between;padding-top:10px"><b>整體毛利率</b><b style="font-size:20px">${pct(d.sale-d.scost,d.sale)}</b></div><div class="hint">毛利率＝毛利÷營收。成本＝平均進價（總部送的贈品會攤低進價），你送出去的贈品也算進成本</div>`})()}
+    `<div style="display:flex;justify-content:space-between;padding-top:10px"><b>整體毛利率</b><b style="font-size:20px">${pct(d.sale-d.scost,d.sale)}</b></div><div class="hint">毛利率＝毛利÷營收。成本用你的進貨價算（總部送的贈品不攤低成本），你送出去的贈品也照進貨價算進成本</div>`})()}
   </div>
   <h3>支出</h3><div class="card">
     <div class="prod"><div class="nm"><b>進貨貨款</b><small>進 ${d.pt.qty} 件・總部贈 ${d.pt.gq} 件</small></div><div class="num"><b style="font-size:16px">${money(d.pt.goods)}</b></div></div>
