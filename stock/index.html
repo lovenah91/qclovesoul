@@ -1,0 +1,497 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#3B2F2A">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="庫存本">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<title>婕樂纖庫存本</title>
+<style>
+:root{--bg:#F6F1EA;--card:#fff;--ink:#3B2F2A;--terra:#C0714F;--terra2:#F3E2D8;--sage:#7E9070;--sage2:#E6ECDF;--mute:#8C7F77;--line:#E7DDD2;--warn:#B8452F}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 -apple-system,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif;padding-bottom:calc(72px + env(safe-area-inset-bottom))}
+header{background:var(--ink);color:#F6F1EA;padding:calc(14px + env(safe-area-inset-top)) 18px 14px;position:sticky;top:0;z-index:5}
+header h1{margin:0;font-size:18px;letter-spacing:2px;font-weight:700}
+header small{color:#CDBFB4;font-size:12px}
+main{max-width:620px;margin:0 auto;padding:14px}
+nav{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid var(--line);display:flex;padding-bottom:env(safe-area-inset-bottom);z-index:6}
+nav button{flex:1;border:0;background:none;padding:9px 0 8px;font-size:12px;color:var(--mute);display:flex;flex-direction:column;align-items:center;gap:2px;font-family:inherit}
+nav button b{font-size:19px;font-weight:400;line-height:1}
+nav button.on{color:var(--terra);font-weight:700}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px}
+.stat{background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px;text-align:center}
+.stat span{display:block;font-size:11px;color:var(--mute)}
+.stat b{font-size:18px}
+.bar{display:flex;gap:8px;align-items:center;margin-bottom:12px;flex-wrap:wrap}
+.bar input,.bar select{flex:1;min-width:120px}
+input,select,textarea{font:inherit;color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:9px 10px;background:#fff;width:100%;min-width:0}
+textarea{min-height:60px;resize:vertical}
+label{font-size:12px;color:var(--mute);display:block;margin:10px 0 4px}
+.btn{border:0;border-radius:10px;padding:10px 14px;font:inherit;font-weight:700;background:var(--terra);color:#fff;cursor:pointer}
+.btn.ghost{background:var(--terra2);color:var(--terra)}
+.btn.sage{background:var(--sage2);color:var(--sage)}
+.btn.del{background:#F7E1DC;color:var(--warn)}
+.btn.sm{padding:6px 10px;font-size:13px}
+.btn.full{width:100%}
+.prod{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
+.prod:last-child{border-bottom:0}
+.prod .nm{flex:1;min-width:0}
+.prod .nm b{display:block}
+.prod .nm small{color:var(--mute);font-size:12px}
+.num{text-align:right;min-width:48px}
+.num b{font-size:18px}
+.num small{display:block;font-size:11px;color:var(--mute)}
+.low b{color:var(--warn)}
+.tag{display:inline-block;font-size:11px;padding:1px 7px;border-radius:20px;background:var(--sage2);color:var(--sage);margin-right:4px}
+.tag.t{background:var(--terra2);color:var(--terra)}
+.tag.w{background:#F7E1DC;color:var(--warn)}
+.rec{cursor:pointer}
+.rec .top{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.rec .top b{font-size:16px}
+.rec .items{font-size:13px;color:var(--mute);margin-top:4px}
+.rec .money{font-weight:700;color:var(--terra)}
+h3{font-size:14px;margin:18px 4px 8px;color:var(--mute);font-weight:700;letter-spacing:1px}
+.empty{text-align:center;color:var(--mute);padding:26px 10px;font-size:14px}
+.sheet{position:fixed;inset:0;background:rgba(40,30,25,.45);z-index:20;display:flex;align-items:flex-end;justify-content:center}
+.sheet.hidden{display:none}
+.panel{background:var(--bg);width:100%;max-width:620px;max-height:92vh;overflow:auto;border-radius:18px 18px 0 0;padding:0 16px calc(20px + env(safe-area-inset-bottom))}
+.sh-head{display:flex;justify-content:space-between;align-items:center;position:sticky;top:0;background:var(--bg);padding:14px 0 8px;z-index:2}
+.sh-head b{font-size:17px}
+.sh-head button{border:0;background:none;font-size:20px;color:var(--mute)}
+.li{display:grid;grid-template-columns:1fr 64px 80px 30px;gap:6px;margin-bottom:6px;align-items:center}
+.li.buy{grid-template-columns:1fr 52px 52px 66px 26px}
+.lihd{display:grid;grid-template-columns:1fr 52px 52px 66px 26px;gap:6px;font-size:11px;color:var(--mute);margin-bottom:4px}
+.li.loan{grid-template-columns:1fr 70px 30px}
+.li.kv{grid-template-columns:1fr 90px 30px}
+.li.gift{grid-template-columns:1fr 56px 72px 30px}
+.li .x{border:0;background:none;color:var(--mute);font-size:16px}
+.li .oth{grid-column:1/-1;display:none}
+.sec{background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-top:12px}
+.sec .hd{display:flex;justify-content:space-between;align-items:center;font-weight:700;font-size:14px;margin-bottom:8px}
+.sum{background:var(--ink);color:#F6F1EA;border-radius:12px;padding:12px 14px;margin-top:14px;font-size:14px}
+.sum div{display:flex;justify-content:space-between}
+.sum .tot{border-top:1px solid #6b5b52;margin-top:6px;padding-top:6px;font-size:17px;font-weight:700}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.acts{display:flex;gap:8px;margin-top:16px}
+.acts .btn{flex:1}
+.toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:9px 16px;border-radius:20px;font-size:14px;z-index:40;opacity:0;transition:.25s;pointer-events:none}
+.toast.on{opacity:1}
+.grid{overflow-x:auto}
+.grid table{border-collapse:collapse;font-size:13px;width:100%}
+.grid td,.grid th{border-bottom:1px solid var(--line);padding:6px;text-align:right;white-space:nowrap}
+.grid td:first-child,.grid th:first-child{text-align:left;position:sticky;left:0;background:#fff}
+.hint{font-size:12px;color:var(--mute)}
+.seg{display:flex;background:#EDE5DB;border-radius:10px;padding:3px;margin-bottom:12px}
+.seg button{flex:1;border:0;background:none;padding:7px;border-radius:8px;font:inherit;font-size:13px;color:var(--mute)}
+.seg button.on{background:#fff;color:var(--ink);font-weight:700}
+</style>
+</head>
+<body>
+<header><h1>婕樂纖庫存本</h1><small id="sub"></small></header>
+<main id="view"></main>
+<nav id="nav"></nav>
+<div id="sheet" class="sheet hidden" onclick="if(event.target===this)closeSheet()"><div class="panel"><div class="sh-head"><b id="shTitle"></b><button onclick="closeSheet()">✕</button></div><div id="shBody"></div></div></div>
+<div id="toast" class="toast"></div>
+<script>
+/* ---------- 預設資料（來自價目表） ---------- */
+const TIER_NAMES=['皇家','一級','二級','三級督導','三級','實習','零售VIP','優惠','零售'];
+const TIER_KIND=['buy','team','team','team','team','team','sell','sell','sell'];
+const PRICE_TABLE=[
+['法樂蓬',[12,14,17,20,21,24,30,30,30]],
+['法樂養',[500,570,640,695,720,840,900,900,1080]],
+['法樂原液',[620,690,770,830,860,990,1100,1180,1280]],
+['紫纖飲',[440,510,580,635,660,780,830,900,990]],
+['纖纖飲',[700,790,880,955,990,1160,1280,1380,1480]],
+['纖飄飲',[700,790,880,955,990,1160,1280,1380,1480]],
+['肽纖飲',[440,510,580,635,660,780,830,900,990]],
+['厚奶茶',[440,510,580,635,660,780,830,900,990]],
+['爆纖錠',[430,470,520,560,580,660,740,800,880]],
+['爆纖體驗包',[120,133,146,158,164,190,240,240,240]],
+['纖酵宿',[440,510,580,635,660,780,830,900,990]],
+['酵素體驗包',[75,89,103,116,117,145,190,190,190]],
+['水光錠',[740,830,920,1040,1080,1260,1480,1580,1680]],
+['雪聚露',[620,690,770,830,860,990,1100,1180,1280]],
+['精裝面膜',[360,400,450,485,500,550,600,650,700]],
+['婕肌零',[440,510,580,635,660,780,830,900,990]],
+['婕肌體驗包',[15,17,20,24,25,30,40,40,40]],
+['小白瓶',[620,690,770,830,860,990,1100,1180,1280]],
+['護手霜',[320,365,410,440,455,530,600,630,680]],
+['玻尿酸',[440,510,580,635,660,780,830,900,990]],
+['益生菌',[620,690,770,830,860,990,1100,1180,1280]],
+['固樂纖',[740,830,920,1040,1080,1260,1480,1580,1680]],
+['葉黃素',[500,570,640,695,720,840,900,990,1080]],
+['葉黃果凍',[320,365,410,440,455,530,600,630,680]],
+['9國英雄',[320,365,410,440,455,530,600,630,680]],
+['正冠茶',[440,510,580,635,660,780,830,900,990]],
+['面膜(片)',[72,null,null,null,null,null,150,150,150]]
+];
+const CHANNELS=['團隊叫貨','蝦皮','私訊／客人','自用','送人／試吃','其他'];
+
+/* ---------- 儲存 ---------- */
+const KEY='jlx-inventory-v3';
+let S;
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+function seed(){
+  const tiers=TIER_NAMES.map((n,i)=>({id:uid(),name:n,kind:TIER_KIND[i]}));
+  const products=PRICE_TABLE.map(([name,arr])=>{const prices={};arr.forEach((v,i)=>{if(v!=null)prices[tiers[i].id]=v});return{id:uid(),name,alert:0,prices}});
+  return{tiers,products,purchases:[],sales:[],loans:[],adjusts:[],cfg:{buyTier:tiers[0].id,sellTier:tiers[8].id}};
+}
+function load(){
+  try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){S=null}
+  if(!S||!S.products)S=seed();
+  ['purchases','sales','loans','adjusts','tiers','products'].forEach(k=>{if(!Array.isArray(S[k]))S[k]=[]});
+  if(!S.cfg)S.cfg={};
+  const RN={'髮樂體':'法樂蓬','髮樂蓬':'法樂蓬','髮樂養':'法樂養','髮樂菈':'法樂原液','髮樂原液':'法樂原液'};S.products.forEach(p=>{if(RN[p.name])p.name=RN[p.name]});
+}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){toast('無法儲存，請記得匯出備份')}}
+
+/* ---------- 小工具 ---------- */
+const $=s=>document.querySelector(s);
+const $$=s=>[...document.querySelectorAll(s)];
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const money=n=>{const v=Math.round(n||0);return(v<0?'−$':'$')+Math.abs(v).toLocaleString()};
+const today=()=>{const d=new Date();d.setMinutes(d.getMinutes()-d.getTimezoneOffset());return d.toISOString().slice(0,10)};
+const P=id=>S.products.find(p=>p.id===id);
+const pname=id=>P(id)?.name||'（已刪除產品）';
+const tname=id=>S.tiers.find(t=>t.id===id)?.name||'—';
+const num=v=>{const n=parseFloat(v);return isNaN(n)?0:n};
+function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove('on'),1800)}
+function byDate(a,b){return (b.date||'').localeCompare(a.date||'')||(b.id>a.id?1:-1)}
+function itemsText(items){return items.map(i=>`${esc(pname(i.pid))}×${i.qty}`).join('、')}
+function armDelete(btn,fn){if(btn.dataset.armed){fn()}else{btn.dataset.armed=1;btn.textContent='再按一次確定刪除';setTimeout(()=>{if(btn.isConnected){delete btn.dataset.armed;btn.textContent='刪除'}},3000)}}
+
+/* ---------- 計算 ---------- */
+function calc(){
+  const m={};const g=id=>m[id]||(m[id]={in:0,gift:0,out:0,gout:0,lent:0,adj:0,costQ:0,costS:0});
+  S.products.forEach(p=>g(p.id));
+  S.purchases.forEach(pu=>{
+    pu.items.forEach(i=>{const r=g(i.pid);r.in+=num(i.qty);r.gift+=num(i.gift);r.costQ+=num(i.qty)+num(i.gift);r.costS+=num(i.qty)*num(i.cost)});
+    (pu.gifts||[]).forEach(x=>{if(x.pid)g(x.pid).gift+=num(x.qty)});
+  });
+  S.sales.forEach(s=>s.items.forEach(i=>{const r=g(i.pid);r.out+=num(i.qty);r.gout+=num(i.gift)}));
+  S.loans.forEach(l=>l.items.forEach(i=>g(i.pid).lent+=num(i.qty)-num(i.ret)));
+  S.adjusts.forEach(a=>g(a.pid).adj+=num(a.diff));
+  for(const k in m){const r=m[k];r.onhand=r.in+r.gift-r.out-r.gout-r.lent+r.adj;r.avg=r.costQ?r.costS/r.costQ:(P(k)?.prices?.[S.cfg.buyTier]||0)}
+  return m;
+}
+function puTotals(pu){
+  const goods=pu.items.reduce((s,i)=>s+num(i.qty)*num(i.cost),0);
+  const mkt=(pu.mkt||[]).reduce((s,i)=>s+num(i.amount),0);
+  const exp=(pu.exp||[]).reduce((s,i)=>s+num(i.amount),0);
+  const gift=(pu.gifts||[]).reduce((s,i)=>s+num(i.qty)*num(i.value),0);
+  const qty=pu.items.reduce((s,i)=>s+num(i.qty),0);const gq=pu.items.reduce((s,i)=>s+num(i.gift),0)+(pu.gifts||[]).filter(x=>x.pid).reduce((s,i)=>s+num(i.qty),0);
+  return{goods,mkt,exp,gift,qty,gq,total:goods+mkt+exp};
+}
+
+function S0half(){try{return JSON.parse(localStorage.getItem('jlx-bal-mode'))||'all'}catch(e){return'all'}}
+/* ---------- 導覽 ---------- */
+const TABS=[['stock','▤','庫存'],['buy','＋','進貨'],['sell','↗','出貨'],['loan','⇄','借貨'],['bal','＄','結算'],['set','⚙','設定']];
+let balM=today().slice(0,7),balH=S0half(),tab='stock',month=today().slice(0,7),stockMode='onhand',loanMode='open';
+function renderNav(){$('#nav').innerHTML=TABS.map(([k,i,n])=>`<button class="${tab===k?'on':''}" onclick="go('${k}')"><b>${i}</b>${n}</button>`).join('')}
+function go(k){tab=k;render();window.scrollTo(0,0)}
+function render(){renderNav();({stock:vStock,buy:vBuy,sell:vSell,loan:vLoan,bal:vBal,set:vSet})[tab]();
+  const m=calc();let on=0,lent=0;for(const k in m){on+=m[k].onhand;lent+=m[k].lent}
+  $('#sub').textContent=`在手 ${on} 件・借出中 ${lent} 件`;}
+
+/* ---------- 庫存 ---------- */
+function vStock(){
+  const m=calc();let on=0,lent=0,val=0;
+  S.products.forEach(p=>{const r=m[p.id];on+=r.onhand;lent+=r.lent;val+=Math.max(r.onhand,0)*r.avg});
+  const list=S.products.filter(p=>stockMode==='all'||m[p.id].onhand!==0||m[p.id].lent!==0);
+  $('#view').innerHTML=`
+  <div class="stats"><div class="stat"><span>在手件數</span><b>${on}</b></div><div class="stat"><span>借出中</span><b>${lent}</b></div><div class="stat"><span>庫存成本</span><b style="font-size:15px">${money(val)}</b></div></div>
+  <div class="seg"><button class="${stockMode==='onhand'?'on':''}" onclick="stockMode='onhand';render()">有庫存的</button><button class="${stockMode==='all'?'on':''}" onclick="stockMode='all';render()">全部產品</button></div>
+  <div class="card">${list.length?list.map(p=>{const r=m[p.id];const low=p.alert&&r.onhand<=p.alert;return`
+    <div class="prod"><div class="nm"><b>${esc(p.name)}</b><small>進${r.in}${r.gift?`・進貨贈${r.gift}`:''}・出${r.out}${r.gout?`・送出贈${r.gout}`:''}${r.adj?`・盤點${r.adj>0?'+':''}${r.adj}`:''}${low?' <span class="tag w">該補貨了</span>':''}</small></div>
+    ${r.lent?`<div class="num"><b style="color:var(--sage)">${r.lent}</b><small>借出</small></div>`:''}
+    <div class="num ${low||r.onhand<0?'low':''}"><b>${r.onhand}</b><small>在手</small></div>
+    <button class="btn ghost sm" onclick="openCount('${p.id}')">盤點</button></div>`}).join(''):'<div class="empty">目前沒有庫存<br>先到「進貨」記一筆吧</div>'}</div>
+  ${S.adjusts.length?`<h3>盤點紀錄</h3><div class="card">${[...S.adjusts].sort(byDate).slice(0,30).map(a=>`<div class="prod"><div class="nm"><b>${esc(pname(a.pid))}</b><small>${a.date}${a.note?'・'+esc(a.note):''}</small></div><div class="num"><b style="color:${a.diff<0?'var(--warn)':'var(--sage)'}">${a.diff>0?'+':''}${a.diff}</b></div><button class="btn del sm" onclick="armDelete(this,()=>{S.adjusts=S.adjusts.filter(x=>x.id!=='${a.id}');save();render()})">刪除</button></div>`).join('')}</div>`:''}`;
+}
+function openCount(pid){
+  const r=calc()[pid];
+  openSheet('盤點：'+pname(pid),`
+  <div class="card" style="margin:0"><div class="row2"><div><span class="hint">系統帳上在手</span><div style="font-size:24px;font-weight:700">${r.onhand}</div></div><div><span class="hint">另外借出中</span><div style="font-size:24px;font-weight:700;color:var(--sage)">${r.lent}</div></div></div></div>
+  <label>實際數到幾個（不含借出去的）</label><input id="cnt" type="number" inputmode="numeric" value="${r.onhand}">
+  <label>日期</label><input id="cd" type="date" value="${today()}">
+  <label>備註（例如：過期、破損、送人忘了記）</label><input id="cn">
+  <div class="acts"><button class="btn full" onclick="saveCount('${pid}',${r.onhand})">確認盤點</button></div>`);
+}
+function saveCount(pid,sys){
+  const diff=num($('#cnt').value)-sys;
+  if(!diff){closeSheet();toast('數量相符 ✓');return}
+  S.adjusts.push({id:uid(),date:$('#cd').value||today(),pid,diff,note:$('#cn').value.trim()});
+  save();closeSheet();render();toast(`已調整 ${diff>0?'+':''}${diff}`);
+}
+
+/* ---------- 品項列 ---------- */
+function prodOpts(sel){return '<option value="">選產品</option>'+S.products.map(p=>`<option value="${p.id}" ${p.id===sel?'selected':''}>${esc(p.name)}</option>`).join('')}
+function tierOpts(sel,kind){const g=k=>S.tiers.filter(t=>(t.kind||'buy')===k);const o=a=>a.map(t=>`<option value="${t.id}" ${t.id===sel?'selected':''}>${esc(t.name)}</option>`).join('');if(kind==='buy')return o(g('buy'));if(kind==='sell')return`<optgroup label="夥伴叫貨級別">${o(g('team'))}</optgroup><optgroup label="零售價">${o(g('sell'))}</optgroup>`;return o(S.tiers)}
+function liRow(mode,r={}){
+  if(mode==='loan')return`<div class="li loan"><select class="pid">${prodOpts(r.pid)}</select><input class="qty" type="number" inputmode="numeric" placeholder="數量" value="${r.qty??''}"><button class="x" onclick="this.parentNode.remove()">✕</button></div>`;
+  const pr=mode==='buy'?r.cost:r.price;
+  if(mode==='buy')return`<div class="li buy"><select class="pid" onchange="fillPrice(this,'buy')">${prodOpts(r.pid)}</select><input class="qty" type="number" inputmode="numeric" placeholder="數量" value="${r.qty??''}" oninput="recalc()"><input class="gq" type="number" inputmode="numeric" placeholder="贈品" value="${r.gift||''}" oninput="recalc()"><input class="pr" type="number" inputmode="decimal" placeholder="進價" value="${pr??''}" oninput="recalc()"><button class="x" onclick="this.parentNode.remove();recalc()">✕</button></div>`;
+  return`<div class="li buy"><select class="pid" onchange="fillPrice(this,'${mode}')">${prodOpts(r.pid)}</select><input class="qty" type="number" inputmode="numeric" placeholder="數量" value="${r.qty??''}" oninput="recalc()"><input class="gq" type="number" inputmode="numeric" placeholder="贈品" value="${r.gift||''}" oninput="recalc()"><input class="pr" type="number" inputmode="decimal" placeholder="${mode==='buy'?'進價':'售價'}" value="${pr??''}" oninput="recalc()"><button class="x" onclick="this.parentNode.remove();recalc()">✕</button></div>`;
+}
+function giftRow(r={}){
+  const other=!r.pid&&r.name;
+  return`<div class="li gift"><select class="pid" onchange="this.parentNode.querySelector('.oth').style.display=this.value==='__o'?'block':'none'">${prodOpts(r.pid).replace('<option value="">選產品</option>','<option value="">選贈品</option><option value="__o" '+(other?'selected':'')+'>其他（自己打）</option>')}</select><input class="qty" type="number" inputmode="numeric" placeholder="數量" value="${r.qty??''}" oninput="recalc()"><input class="val" type="number" inputmode="decimal" placeholder="單價值" value="${r.value??''}" oninput="recalc()"><button class="x" onclick="this.parentNode.remove();recalc()">✕</button><input class="oth" placeholder="贈品名稱" value="${esc(r.name||'')}" style="display:${other?'block':'none'}"></div>`;
+}
+function kvRow(r={},ph='項目'){return`<div class="li kv"><input class="k" placeholder="${ph}" value="${esc(r.name||'')}"><input class="v" type="number" inputmode="decimal" placeholder="金額" value="${r.amount??''}" oninput="recalc()"><button class="x" onclick="this.parentNode.remove();recalc()">✕</button></div>`}
+function add(where,html){$(where).insertAdjacentHTML('beforeend',html)}
+function fillPrice(sel,mode){
+  const p=P(sel.value);if(!p)return;const tier=$('#tier')?.value;const v=p.prices[tier];
+  const inp=sel.parentNode.querySelector('.pr');if(v!=null)inp.value=v;else if(mode==='sell')inp.value='';
+  recalc();
+}
+function refillAll(mode){$$('#li .li').forEach(row=>{const s=row.querySelector('.pid');if(s.value)fillPrice(s,mode)})}
+function readItems(mode){return $$('#li .li').map(row=>{const o={pid:row.querySelector('.pid').value,qty:num(row.querySelector('.qty').value)};const gq=row.querySelector('.gq');if(gq)o.gift=num(gq.value);const pr=row.querySelector('.pr');if(pr)o[mode==='buy'?'cost':'price']=num(pr.value);return o}).filter(i=>i.pid&&(i.qty>0||i.gift>0))}
+function readGifts(){return $$('#gf .li').map(row=>{const v=row.querySelector('.pid').value;return{pid:v&&v!=='__o'?v:null,name:v==='__o'?row.querySelector('.oth').value.trim():'',qty:num(row.querySelector('.qty').value),value:num(row.querySelector('.val').value)}}).filter(g=>(g.pid||g.name)&&g.qty>0)}
+function readKV(sel){return $$(sel+' .li').map(row=>({name:row.querySelector('.k').value.trim(),amount:num(row.querySelector('.v').value)})).filter(x=>x.name||x.amount)}
+function recalc(){
+  const box=$('#sumbox');if(!box)return;
+  if(box.dataset.mode==='buy'){
+    const t=puTotals({items:readItems('buy'),gifts:readGifts(),mkt:readKV('#mk'),exp:readKV('#ex')});
+    box.innerHTML=`<div><span>進貨數量總和</span><span>${t.qty} 件</span></div><div><span>贈品數量總和（會進庫存）</span><span>${t.gq} 件</span></div><div><span>貨款</span><span>${money(t.goods)}</span></div><div><span>行銷支出</span><span>${money(t.mkt)}</span></div><div><span>其他支出</span><span>${money(t.exp)}</span></div>${t.gift?`<div style="color:#CDBFB4"><span>贈品價值（不算支出）</span><span>${money(t.gift)}</span></div>`:''}<div class="tot"><span>這次總支出</span><span>${money(t.total)}</span></div>`;
+  }else{
+    const it=readItems('sell');const amt=it.reduce((s,i)=>s+i.qty*i.price,0);const m=calc();
+    const cost=it.reduce((s,i)=>s+(i.qty+num(i.gift))*(m[i.pid]?.avg||0),0);
+    box.innerHTML=`<div><span>叫貨數量總和</span><span>${it.reduce((s,i)=>s+i.qty,0)} 件</span></div><div><span>贈品數量總和（從庫存扣）</span><span>${it.reduce((s,i)=>s+num(i.gift),0)} 件</span></div><div style="color:#CDBFB4"><span>估計成本（含贈品）</span><span>${money(cost)}</span></div><div style="color:#CDBFB4"><span>估計毛利</span><span>${money(amt-cost)}</span></div><div class="tot"><span>應收金額</span><span>${money(amt)}</span></div>`;
+  }
+}
+
+/* ---------- 進貨 ---------- */
+function inMonth(d){return !month||(d||'').startsWith(month)}
+function vBuy(){
+  const list=S.purchases.filter(p=>inMonth(p.date)).sort(byDate);
+  const t=list.reduce((a,p)=>{const x=puTotals(p);a.goods+=x.goods;a.mkt+=x.mkt;a.exp+=x.exp;return a},{goods:0,mkt:0,exp:0});
+  $('#view').innerHTML=`
+  <div class="bar"><input type="month" value="${month}" onchange="month=this.value;render()"><button class="btn" onclick="openBuy()">＋ 新增進貨</button></div>
+  <div class="stats"><div class="stat"><span>貨款</span><b style="font-size:15px">${money(t.goods)}</b></div><div class="stat"><span>行銷</span><b style="font-size:15px">${money(t.mkt)}</b></div><div class="stat"><span>其他支出</span><b style="font-size:15px">${money(t.exp)}</b></div></div>
+  ${list.length?list.map(p=>{const x=puTotals(p);return`<div class="card rec" onclick="openBuy('${p.id}')">
+    <div class="top"><b>${p.date}</b><span class="money">${money(x.total)}</span></div>
+    <div><span class="tag t">${esc(tname(p.tier))}</span>${p.gifts?.length?'<span class="tag">有贈品</span>':''}${p.mkt?.length?'<span class="tag">有行銷</span>':''}</div>
+    <div class="items">${p.items.map(i=>`${esc(pname(i.pid))}×${i.qty}${num(i.gift)?`<span style="color:var(--sage)">（贈${i.gift}）</span>`:''}`).join('、')||'（無品項）'}</div><div class="items">共 ${x.qty} 件・贈品 ${x.gq} 件</div>
+    ${p.gifts?.length?`<div class="items">🎁 ${p.gifts.map(g=>esc(g.pid?pname(g.pid):g.name)+'×'+g.qty).join('、')}</div>`:''}
+    ${p.mkt?.length?`<div class="items">📣 ${p.mkt.map(g=>esc(g.name)+(g.amount?' '+money(g.amount):'')).join('、')}</div>`:''}
+  </div>`}).join(''):'<div class="empty">這個月還沒有進貨紀錄</div>'}
+  <p class="hint" style="text-align:center"><a href="#" onclick="month='';render();return false" style="color:var(--mute)">看全部月份</a></p>`;
+}
+function openBuy(id){
+  const p=id?S.purchases.find(x=>x.id===id):{date:today(),tier:S.cfg.buyTier,items:[{}],gifts:[],mkt:[],exp:[],note:''};
+  openSheet(id?'編輯進貨':'新增進貨',`
+  <div class="row2"><div><label>日期</label><input id="dt" type="date" value="${p.date}"></div><div><label>進貨級別</label><select id="tier" onchange="refillAll('buy')">${tierOpts(p.tier,'buy')}</select></div></div>
+  <div class="sec"><div class="hd">進貨品項<button class="btn ghost sm" onclick="add('#li',liRow('buy'))">＋ 品項</button></div><div class="lihd"><span>產品</span><span>數量</span><span>贈品</span><span>進價</span><span></span></div><div id="li">${(p.items.length?p.items:[{}]).map(r=>liRow('buy',r)).join('')}</div><div class="hint">選產品後自動帶入你的進價；「贈品」欄填送的數量，會加進庫存但不算錢</div></div>
+  <div class="sec"><div class="hd">🎁 其他贈品<button class="btn ghost sm" onclick="add('#gf',giftRow())">＋ 贈品</button></div><div id="gf">${(p.gifts||[]).map(giftRow).join('')}</div><div class="hint">不在上面品項裡的贈品記在這裡。選產品清單裡的也會進庫存；選「其他」（例如攪拌杯、小禮物）只記錄</div></div>
+  <div class="sec"><div class="hd">📣 行銷紀錄<button class="btn ghost sm" onclick="add('#mk',kvRow({},'活動／廣告名稱'))">＋ 行銷</button></div><div id="mk">${(p.mkt||[]).map(r=>kvRow(r,'活動／廣告名稱')).join('')}</div></div>
+  <div class="sec"><div class="hd">💸 其他支出<button class="btn ghost sm" onclick="add('#ex',kvRow({},'運費、包材…'))">＋ 支出</button></div><div id="ex">${(p.exp||[]).map(r=>kvRow(r,'運費、包材…')).join('')}</div></div>
+  <label>備註</label><textarea id="nt">${esc(p.note)}</textarea>
+  <div id="sumbox" class="sum" data-mode="buy"></div>
+  <div class="acts">${id?`<button class="btn del" onclick="armDelete(this,()=>{S.purchases=S.purchases.filter(x=>x.id!=='${id}');save();closeSheet();render()})">刪除</button>`:''}<button class="btn" onclick="saveBuy('${id||''}')">儲存</button></div>`);
+  recalc();
+}
+function saveBuy(id){
+  const o={id:id||uid(),date:$('#dt').value||today(),tier:$('#tier').value,items:readItems('buy'),gifts:readGifts(),mkt:readKV('#mk'),exp:readKV('#ex'),note:$('#nt').value.trim()};
+  if(!o.items.length&&!o.gifts.length&&!o.mkt.length&&!o.exp.length){toast('至少要填一個品項');return}
+  if(id)S.purchases=S.purchases.map(x=>x.id===id?o:x);else S.purchases.push(o);
+  S.cfg.buyTier=o.tier;save();closeSheet();render();toast('已儲存進貨');
+}
+
+/* ---------- 出貨 ---------- */
+function vSell(){
+  const list=S.sales.filter(s=>inMonth(s.date)).sort(byDate);
+  const qty=list.reduce((a,s)=>a+s.items.reduce((b,i)=>b+i.qty,0),0);
+  const amt=list.reduce((a,s)=>a+s.items.reduce((b,i)=>b+i.qty*i.price,0),0);const cm=calc();const cost=list.reduce((a,s)=>a+s.items.reduce((b,i)=>b+(i.qty+num(i.gift))*(cm[i.pid]?.avg||0),0),0);
+  $('#view').innerHTML=`
+  <div class="bar"><input type="month" value="${month}" onchange="month=this.value;render()"><button class="btn" onclick="openSell()">＋ 新增出貨</button></div>
+  <div class="stats"><div class="stat"><span>出貨件數</span><b>${qty}</b></div><div class="stat"><span>銷售金額</span><b style="font-size:15px">${money(amt)}</b></div><div class="stat"><span>估計毛利</span><b style="font-size:15px">${money(amt-cost)}</b></div></div>
+  ${list.length?list.map(s=>`<div class="card rec" onclick="openSell('${s.id}')"><div class="top"><b>${s.date}</b><span class="money">${money(s.items.reduce((b,i)=>b+i.qty*i.price,0))}</span></div><div><span class="tag t">${esc(s.channel)}</span><span class="tag">${esc(tname(s.tier))}</span>${s.who?`<span class="tag">${esc(s.who)}</span>`:''}${s.paid?'<span class="tag">已收款</span>':'<span class="tag w">未收款</span>'}</div><div class="items">${s.items.map(i=>`${esc(pname(i.pid))}×${i.qty}${num(i.gift)?`<span style="color:var(--sage)">（贈${i.gift}）</span>`:''}`).join('、')}</div></div>`).join(''):'<div class="empty">這個月還沒有出貨紀錄</div>'}
+  <p class="hint" style="text-align:center"><a href="#" onclick="month='';render();return false" style="color:var(--mute)">看全部月份</a></p>`;
+}
+function openSell(id){
+  const s=id?S.sales.find(x=>x.id===id):{date:today(),channel:CHANNELS[0],who:'',tier:(S.tiers.find(x=>x.kind==='team')||{}).id||S.cfg.sellTier,items:[{}],note:''};
+  openSheet(id?'編輯出貨':'新增出貨',`
+  <div class="row2"><div><label>日期</label><input id="dt" type="date" value="${s.date}"></div><div><label>通路</label><select id="ch" onchange="chChange()">${CHANNELS.map(c=>`<option ${c===s.channel?'selected':''}>${c}</option>`).join('')}</select></div></div>
+  <div class="row2"><div><label>誰叫貨／客人</label><input id="who" list="wl2" value="${esc(s.who)}" placeholder="名字" onchange="const w=(S.cfg.whoTier||{})[this.value.trim()];if(w&&S.tiers.some(x=>x.id===w)){$('#ch').value='團隊叫貨';$('#tier').value=w;refillAll('sell')}"><datalist id="wl2">${[...new Set(S.sales.map(x=>x.who).filter(Boolean))].map(n=>`<option value="${esc(n)}">`).join('')}</datalist></div><div><label>價格級別</label><select id="tier" onchange="refillAll('sell')">${tierOpts(s.tier,'sell')}</select></div></div>
+  <div class="sec"><div class="hd">出貨品項<button class="btn ghost sm" onclick="add('#li',liRow('sell'))">＋ 品項</button></div><div class="lihd"><span>產品</span><span>數量</span><span>贈品</span><span>單價</span><span></span></div><div id="li">${(s.items.length?s.items:[{}]).map(r=>liRow('sell',r)).join('')}</div><div class="hint">選級別後自動帶入該級別的價格；「贈品」欄是送給對方的數量，會從庫存扣掉、不收錢。自用或送人的單價可以填 0</div></div>
+  <label style="display:flex;align-items:center;gap:8px;font-size:15px;color:var(--ink);margin-top:14px"><input id="paid" type="checkbox" style="width:22px;height:22px" ${s.paid||(!id&&false)?'checked':''}>已收款</label>
+  <label>備註</label><textarea id="nt">${esc(s.note)}</textarea>
+  <div id="sumbox" class="sum" data-mode="sell"></div>
+  <div class="acts">${id?`<button class="btn del" onclick="armDelete(this,()=>{S.sales=S.sales.filter(x=>x.id!=='${id}');save();closeSheet();render()})">刪除</button>`:''}<button class="btn" onclick="saveSell('${id||''}')">儲存</button></div>`);
+  recalc();
+}
+function chChange(){const ch=$('#ch').value,t=$('#tier');const kind=S.tiers.find(x=>x.id===t.value)?.kind;
+  if(ch==='團隊叫貨'&&kind!=='team'){const f=S.tiers.find(x=>x.kind==='team');if(f){t.value=f.id;refillAll('sell')}}
+  else if(ch!=='團隊叫貨'&&kind==='team'){const f=S.tiers.find(x=>x.id===S.cfg.retailTier)||S.tiers.filter(x=>x.kind==='sell').pop();if(f){t.value=f.id;refillAll('sell')}}}
+function saveSell(id){
+  const o={id:id||uid(),date:$('#dt').value||today(),channel:$('#ch').value,who:$('#who').value.trim(),tier:$('#tier').value,items:readItems('sell'),note:$('#nt').value.trim(),paid:$('#paid').checked};
+  if(!o.items.length){toast('至少要填一個品項');return}
+  if(id)S.sales=S.sales.map(x=>x.id===id?o:x);else S.sales.push(o);
+  if(o.channel!=='團隊叫貨')S.cfg.sellTier=o.tier;if(o.who&&o.channel==='團隊叫貨'){S.cfg.whoTier=S.cfg.whoTier||{};S.cfg.whoTier[o.who]=o.tier}save();closeSheet();render();toast('已儲存出貨');
+}
+
+/* ---------- 借貨 ---------- */
+const owe=l=>l.items.reduce((a,i)=>a+num(i.qty)-num(i.ret),0);
+function vLoan(){
+  const open=S.loans.filter(l=>owe(l)>0).sort(byDate),done=S.loans.filter(l=>owe(l)<=0).sort(byDate);
+  const list=loanMode==='open'?open:done;
+  const byWho={};open.forEach(l=>{byWho[l.who]=(byWho[l.who]||0)+owe(l)});
+  $('#view').innerHTML=`
+  <div class="bar"><button class="btn full" onclick="openLoan()">＋ 新增借貨</button></div>
+  ${Object.keys(byWho).length?`<div class="card"><div class="hint" style="margin-bottom:6px">誰還欠貨</div>${Object.entries(byWho).map(([w,n])=>`<span class="tag t" style="font-size:13px;padding:3px 10px;margin-bottom:4px">${esc(w)} ${n} 件</span>`).join('')}</div>`:''}
+  <div class="seg"><button class="${loanMode==='open'?'on':''}" onclick="loanMode='open';render()">還沒還（${open.length}）</button><button class="${loanMode==='done'?'on':''}" onclick="loanMode='done';render()">已還清（${done.length}）</button></div>
+  ${list.length?list.map(l=>`<div class="card"><div class="top" style="display:flex;justify-content:space-between;align-items:baseline"><b style="font-size:16px">${esc(l.who)}</b><span class="hint">${l.date}</span></div>
+    <div class="items" style="font-size:13px;margin-top:4px">${l.items.map(i=>`${esc(pname(i.pid))} 借${i.qty}${num(i.ret)?`・已還${i.ret}`:''}${num(i.qty)-num(i.ret)>0?` <b style="color:var(--terra)">欠${num(i.qty)-num(i.ret)}</b>`:' ✓'}`).join('<br>')}</div>
+    ${l.note?`<div class="hint">${esc(l.note)}</div>`:''}
+    ${(l.returns||[]).length?`<div class="hint" style="margin-top:4px">歸還：${l.returns.map(r=>`${r.date} ${esc(pname(r.pid))}×${r.qty}`).join('、')}</div>`:''}
+    <div class="acts" style="margin-top:10px">${owe(l)>0?`<button class="btn sage sm" onclick="openReturn('${l.id}')">登記歸還</button>`:''}<button class="btn ghost sm" onclick="openLoan('${l.id}')">編輯</button></div></div>`).join(''):`<div class="empty">${loanMode==='open'?'目前沒有借出去的貨':'還沒有已還清的紀錄'}</div>`}`;
+}
+function openLoan(id){
+  const l=id?S.loans.find(x=>x.id===id):{date:today(),who:'',items:[{}],note:''};
+  const names=[...new Set(S.loans.map(x=>x.who))];
+  openSheet(id?'編輯借貨':'新增借貨',`
+  <div class="row2"><div><label>日期</label><input id="dt" type="date" value="${l.date}"></div><div><label>借給誰</label><input id="who" list="wl" value="${esc(l.who)}"><datalist id="wl">${names.map(n=>`<option value="${esc(n)}">`).join('')}</datalist></div></div>
+  <div class="sec"><div class="hd">借出品項<button class="btn ghost sm" onclick="add('#li',liRow('loan'))">＋ 品項</button></div><div id="li">${(l.items.length?l.items:[{}]).map(r=>liRow('loan',r)).join('')}</div></div>
+  <label>備註（例如：預計什麼時候還）</label><input id="nt" value="${esc(l.note)}">
+  <div class="acts">${id?`<button class="btn del" onclick="armDelete(this,()=>{S.loans=S.loans.filter(x=>x.id!=='${id}');save();closeSheet();render()})">刪除</button>`:''}<button class="btn" onclick="saveLoan('${id||''}')">儲存</button></div>`);
+}
+function saveLoan(id){
+  const who=$('#who').value.trim();if(!who){toast('請填借給誰');return}
+  const items=readItems('loan');if(!items.length){toast('至少要填一個品項');return}
+  const old=id?S.loans.find(x=>x.id===id):null;
+  items.forEach(i=>{const o=old?.items.find(x=>x.pid===i.pid);i.ret=Math.min(num(o?.ret),i.qty)});
+  const o={id:id||uid(),date:$('#dt').value||today(),who,items,note:$('#nt').value.trim(),returns:old?.returns||[]};
+  if(id)S.loans=S.loans.map(x=>x.id===id?o:x);else S.loans.push(o);
+  save();closeSheet();render();toast('已儲存借貨');
+}
+function openReturn(id){
+  const l=S.loans.find(x=>x.id===id);
+  openSheet('登記歸還：'+l.who,`
+  <label>歸還日期</label><input id="dt" type="date" value="${today()}">
+  <div class="sec">${l.items.map((i,k)=>{const left=num(i.qty)-num(i.ret);return left>0?`<div class="li loan" style="grid-template-columns:1fr 80px"><div><b>${esc(pname(i.pid))}</b><div class="hint">還欠 ${left}</div></div><input class="rq" data-k="${k}" type="number" inputmode="numeric" min="0" max="${left}" value="${left}"></div>`:''}).join('')}</div>
+  <div class="hint" style="margin-top:6px">只還一部分就改數字</div>
+  <div class="acts"><button class="btn sage" onclick="saveReturn('${id}')">確認歸還</button></div>`);
+}
+function saveReturn(id){
+  const l=S.loans.find(x=>x.id===id);const d=$('#dt').value||today();let n=0;
+  l.returns=l.returns||[];
+  $$('.rq').forEach(inp=>{const i=l.items[+inp.dataset.k];const q=Math.min(num(inp.value),num(i.qty)-num(i.ret));if(q>0){i.ret=num(i.ret)+q;l.returns.push({date:d,pid:i.pid,qty:q});n+=q}});
+  save();closeSheet();render();toast(n?`已登記歸還 ${n} 件`:'沒有變動');
+}
+
+/* ---------- 結算 ---------- */
+function balRange(){const [y,m]=balM.split('-').map(Number);const last=new Date(y,m,0).getDate();const p=balM+'-';
+  if(balH==='h1')return[p+'01',p+'15','1–15 日'];if(balH==='h2')return[p+'16',p+String(last).padStart(2,'0'),'16–'+last+' 日'];return[p+'01',p+String(last).padStart(2,'0'),'整月']}
+function balData(){
+  const [a,b,lbl]=balRange();const inR=d=>d>=a&&d<=b;const m=calc();
+  const pus=S.purchases.filter(x=>inR(x.date)),sls=S.sales.filter(x=>inR(x.date)).sort(byDate);
+  const pt=pus.reduce((o,p)=>{const t=puTotals(p);o.goods+=t.goods;o.mkt+=t.mkt;o.exp+=t.exp;o.qty+=t.qty;o.gq+=t.gq;return o},{goods:0,mkt:0,exp:0,qty:0,gq:0});
+  const amt=s=>s.items.reduce((x,i)=>x+i.qty*i.price,0);
+  const cost=s=>s.items.reduce((x,i)=>x+(i.qty+num(i.gift))*(m[i.pid]?.avg||0),0);
+  const ch={};sls.forEach(s=>{const c=ch[s.channel]||(ch[s.channel]={n:0,amt:0});c.n+=s.items.reduce((x,i)=>x+i.qty,0);c.amt+=amt(s)});
+  const who={};sls.filter(s=>s.channel==='團隊叫貨').forEach(s=>{const k=s.who||'（沒寫名字）';const w=who[k]||(who[k]={n:0,amt:0,paid:0,list:[]});w.n+=s.items.reduce((x,i)=>x+i.qty,0);w.amt+=amt(s);if(s.paid)w.paid+=amt(s);w.list.push(s)});
+  const sale=sls.reduce((x,s)=>x+amt(s),0),scost=sls.reduce((x,s)=>x+cost(s),0),unpaid=sls.filter(s=>!s.paid).reduce((x,s)=>x+amt(s),0);
+  const spend=pt.goods+pt.mkt+pt.exp;
+  const grp={team:{n:0,amt:0,cost:0},sell:{n:0,amt:0,cost:0}};
+  sls.forEach(s=>{const k=S.tiers.find(t=>t.id===s.tier)?.kind;const g=grp[k];if(!g)return;g.n+=s.items.reduce((x,i)=>x+i.qty,0);g.amt+=amt(s);g.cost+=cost(s)});
+  return{a,b,lbl,pt,ch,who,sale,scost,unpaid,spend,amt,grp};
+}
+function vBal(){
+  const d=balData();
+  $('#view').innerHTML=`
+  <div class="bar"><input type="month" value="${balM}" onchange="balM=this.value||today().slice(0,7);render()"></div>
+  <div class="seg">${[['all','整月'],['h1','上半月'],['h2','下半月']].map(([k,n])=>`<button class="${balH===k?'on':''}" onclick="balH='${k}';try{localStorage.setItem('jlx-bal-mode',JSON.stringify('${k}'))}catch(e){};render()">${n}</button>`).join('')}</div>
+  <div class="sum" style="margin-top:0">
+    <div style="color:#CDBFB4;font-size:12px;margin-bottom:6px">${d.a} ～ ${d.b}</div>
+    <div><span>銷售收入</span><span>${money(d.sale)}</span></div>
+    <div><span>進貨＋行銷＋其他支出</span><span>−${money(d.spend)}</span></div>
+    <div class="tot"><span>這期現金進出</span><span>${money(d.sale-d.spend)}</span></div>
+    <div style="color:#CDBFB4;margin-top:6px"><span>估計毛利（銷售−賣掉的貨成本）</span><span>${money(d.sale-d.scost)}</span></div>
+    ${d.unpaid?`<div style="color:#EFA0B8"><span>還沒收到的錢</span><span>${money(d.unpaid)}</span></div>`:''}
+  </div>
+  <h3>毛利比</h3><div class="card">
+    ${(()=>{const pct=(a,b)=>b?Math.round(a/b*1000)/10+'%':'—';const tot=d.grp.team.amt+d.grp.sell.amt;
+    const row=(n,g,c)=>`<div style="padding:10px 0;border-bottom:1px solid var(--line)"><div style="display:flex;justify-content:space-between;align-items:baseline"><b>${n}</b><b style="font-size:20px;color:${c}">${pct(g.amt-g.cost,g.amt)}</b></div>
+      <div class="hint">${g.n} 件・營收 ${money(g.amt)}・成本 ${money(g.cost)}・毛利 ${money(g.amt-g.cost)}</div>
+      <div style="height:8px;background:#EDE5DB;border-radius:4px;margin-top:6px;overflow:hidden"><div style="height:100%;width:${tot?g.amt/tot*100:0}%;background:${c}"></div></div><div class="hint">佔營收 ${pct(g.amt,tot)}</div></div>`;
+    return row('夥伴叫貨（一級～實習）',d.grp.team,'var(--terra)')+row('零售（VIP～零售）',d.grp.sell,'var(--sage)')+
+    `<div style="display:flex;justify-content:space-between;padding-top:10px"><b>整體毛利率</b><b style="font-size:20px">${pct(d.sale-d.scost,d.sale)}</b></div><div class="hint">毛利率＝毛利÷營收。成本＝平均進價（總部送的贈品會攤低進價），你送出去的贈品也算進成本</div>`})()}
+  </div>
+  <h3>支出</h3><div class="card">
+    <div class="prod"><div class="nm"><b>進貨貨款</b><small>進 ${d.pt.qty} 件・總部贈 ${d.pt.gq} 件</small></div><div class="num"><b style="font-size:16px">${money(d.pt.goods)}</b></div></div>
+    <div class="prod"><div class="nm"><b>行銷支出</b></div><div class="num"><b style="font-size:16px">${money(d.pt.mkt)}</b></div></div>
+    <div class="prod"><div class="nm"><b>其他支出</b></div><div class="num"><b style="font-size:16px">${money(d.pt.exp)}</b></div></div></div>
+  <h3>收入（依通路）</h3><div class="card">${Object.keys(d.ch).length?Object.entries(d.ch).map(([c,v])=>`<div class="prod"><div class="nm"><b>${esc(c)}</b><small>${v.n} 件</small></div><div class="num"><b style="font-size:16px">${money(v.amt)}</b></div></div>`).join(''):'<div class="empty">這期還沒有出貨</div>'}</div>
+  <h3>夥伴叫貨對帳</h3>${Object.keys(d.who).length?Object.entries(d.who).map(([w,v])=>`<div class="card">
+    <div class="top" style="display:flex;justify-content:space-between;align-items:baseline"><b style="font-size:16px">${esc(w)}</b><span>${v.amt-v.paid>0?`<b style="color:var(--warn)">未收 ${money(v.amt-v.paid)}</b>`:'<span class="tag">已結清</span>'}</span></div>
+    <div class="hint">${v.n} 件・共 ${money(v.amt)}・已收 ${money(v.paid)}</div>
+    ${v.list.map(s=>`<div class="prod"><div class="nm"><small>${s.date}・${esc(tname(s.tier))}</small><div style="font-size:13px">${itemsText(s.items)}</div></div><div class="num"><b style="font-size:15px">${money(d.amt(s))}</b></div><button class="btn sm ${s.paid?'sage':'ghost'}" onclick="togglePaid('${s.id}')">${s.paid?'已收 ✓':'收款'}</button></div>`).join('')}</div>`).join(''):'<div class="card"><div class="empty">這期沒有夥伴叫貨</div></div>'}
+  <button class="btn ghost full" onclick="copyBal()">複製結算摘要</button>`;
+}
+function togglePaid(id){const s=S.sales.find(x=>x.id===id);s.paid=!s.paid;save();render()}
+function copyBal(){
+  const d=balData();
+  const t=[`婕樂纖結算 ${d.a}～${d.b}`,`銷售收入 ${money(d.sale)}`,`進貨貨款 ${money(d.pt.goods)}`,`行銷支出 ${money(d.pt.mkt)}`,`其他支出 ${money(d.pt.exp)}`,`現金進出 ${money(d.sale-d.spend)}`,`估計毛利 ${money(d.sale-d.scost)}（${d.sale?Math.round((d.sale-d.scost)/d.sale*1000)/10:0}%）`,`夥伴叫貨 ${money(d.grp.team.amt)}・毛利率 ${d.grp.team.amt?Math.round((d.grp.team.amt-d.grp.team.cost)/d.grp.team.amt*1000)/10:0}%`,`零售 ${money(d.grp.sell.amt)}・毛利率 ${d.grp.sell.amt?Math.round((d.grp.sell.amt-d.grp.sell.cost)/d.grp.sell.amt*1000)/10:0}%`,`未收款 ${money(d.unpaid)}`,'',...Object.entries(d.who).map(([w,v])=>`${w}：${v.n}件 ${money(v.amt)}（未收 ${money(v.amt-v.paid)}）`)].join('\n');
+  navigator.clipboard?.writeText(t).then(()=>toast('已複製'),()=>toast('複製失敗'));
+}
+
+/* ---------- 設定 ---------- */
+function vSet(){
+  $('#view').innerHTML=`
+  <div class="card"><b>我的預設級別</b>
+    <div class="row2"><div><label>我的進貨價</label><select onchange="S.cfg.buyTier=this.value;save();render()">${tierOpts(S.cfg.buyTier,'buy')}</select></div><div><label>零售預設價格</label><select onchange="S.cfg.sellTier=this.value;save()">${tierOpts(S.cfg.sellTier,'sell')}</select></div></div></div>
+  <div class="card"><div style="display:flex;justify-content:space-between;align-items:center"><b>產品與價目</b><button class="btn ghost sm" onclick="openProd()">＋ 產品</button></div>
+    <div class="hint" style="margin:4px 0 8px">點產品可以改名稱、價格、補貨提醒</div>
+    ${S.products.map(p=>`<div class="prod rec" onclick="openProd('${p.id}')"><div class="nm"><b>${esc(p.name)}</b><small>${esc(tname(S.cfg.buyTier))} ${p.prices[S.cfg.buyTier]!=null?money(p.prices[S.cfg.buyTier]):'—'}${p.alert?`・剩 ${p.alert} 個提醒`:''}</small></div><span class="hint">›</span></div>`).join('')}</div>
+  <div class="card"><b>價目總表</b><div class="grid" style="margin-top:8px"><table><tr><th>產品</th>${S.tiers.map(t=>`<th>${esc(t.name)}</th>`).join('')}</tr>${S.products.map(p=>`<tr><td>${esc(p.name)}</td>${S.tiers.map(t=>`<td>${p.prices[t.id]??'—'}</td>`).join('')}</tr>`).join('')}</table></div></div>
+  <div class="card"><div style="display:flex;justify-content:space-between;align-items:center"><b>級別</b><button class="btn ghost sm" onclick="addTier()">＋ 級別</button></div>
+    ${S.tiers.map(t=>`<div class="li kv" style="grid-template-columns:1fr 80px 70px;margin-top:6px"><input value="${esc(t.name)}" onchange="S.tiers.find(x=>x.id==='${t.id}').name=this.value.trim()||'未命名';save()"><select onchange="S.tiers.find(x=>x.id==='${t.id}').kind=this.value;save()"><option value="buy" ${(t.kind||'buy')==='buy'?'selected':''}>我的進價</option><option value="team" ${t.kind==='team'?'selected':''}>夥伴叫貨</option><option value="sell" ${t.kind==='sell'?'selected':''}>零售價</option></select><button class="btn del sm" onclick="armDelete(this,()=>{delTier('${t.id}')})">刪除</button></div>`).join('')}</div>
+  <div class="card"><b>備份</b><div class="hint" style="margin:4px 0 10px">資料只存在這支手機的瀏覽器裡。建議每個月匯出一次備份，換手機時再匯入。</div>
+    <div class="acts" style="margin-top:0"><button class="btn sage" onclick="exportData()">匯出備份</button><button class="btn ghost" onclick="$('#imp').click()">匯入備份</button></div>
+    <button class="btn ghost full" style="margin-top:8px" onclick="exportCSV()">匯出庫存表（Excel 可開）</button>
+    <input id="imp" type="file" accept=".json,application/json" style="display:none" onchange="importData(this)"></div>`;
+}
+function openProd(id){
+  const p=id?P(id):{name:'',alert:0,prices:{}};
+  openSheet(id?'編輯產品':'新增產品',`
+  <label>產品名稱</label><input id="pn" value="${esc(p.name)}">
+  <label>剩幾個時提醒補貨（0 = 不提醒）</label><input id="pa" type="number" inputmode="numeric" value="${p.alert||0}">
+  <div class="sec"><div class="hd">各級別價格</div>${S.tiers.map(t=>`<div class="li kv" style="grid-template-columns:1fr 110px"><span>${esc(t.name)}</span><input class="tp" data-t="${t.id}" type="number" inputmode="decimal" placeholder="—" value="${p.prices[t.id]??''}"></div>`).join('')}</div>
+  <div class="acts">${id?`<button class="btn del" onclick="armDelete(this,()=>{S.products=S.products.filter(x=>x.id!=='${id}');save();closeSheet();render()})">刪除</button>`:''}<button class="btn" onclick="saveProd('${id||''}')">儲存</button></div>`);
+}
+function saveProd(id){
+  const name=$('#pn').value.trim();if(!name){toast('請填產品名稱');return}
+  const prices={};$$('.tp').forEach(i=>{if(i.value!=='')prices[i.dataset.t]=num(i.value)});
+  const o={id:id||uid(),name,alert:num($('#pa').value),prices};
+  if(id)S.products=S.products.map(x=>x.id===id?o:x);else S.products.push(o);
+  save();closeSheet();render();toast('已儲存');
+}
+function addTier(){S.tiers.push({id:uid(),name:'新級別',kind:'buy'});save();render()}
+function delTier(id){if(S.tiers.length<=1){toast('至少要留一個級別');return}S.tiers=S.tiers.filter(t=>t.id!==id);S.products.forEach(p=>delete p.prices[id]);if(S.cfg.buyTier===id)S.cfg.buyTier=S.tiers[0].id;if(S.cfg.sellTier===id)S.cfg.sellTier=S.tiers[S.tiers.length-1].id;save();render()}
+function download(name,text,type){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500)}
+function exportData(){download(`婕樂纖庫存備份_${today()}.json`,JSON.stringify(S),'application/json');toast('已匯出備份')}
+function exportCSV(){
+  const m=calc();const rows=[['產品','進貨','贈品','出貨','盤點調整','借出中','在手','平均進價','在手成本']];
+  S.products.forEach(p=>{const r=m[p.id];rows.push([p.name,r.in,r.gift,r.out,r.adj,r.lent,r.onhand,Math.round(r.avg),Math.round(Math.max(r.onhand,0)*r.avg)])});
+  download(`婕樂纖庫存_${today()}.csv`,'﻿'+rows.map(r=>r.map(c=>`"${String(c).replace(/"/g,'""')}"`).join(',')).join('\n'),'text/csv');
+}
+function importData(inp){
+  const f=inp.files[0];if(!f)return;const rd=new FileReader();
+  rd.onload=()=>{try{const d=JSON.parse(rd.result);if(!d.products||!d.tiers)throw 0;S=d;load2();save();render();toast('已匯入備份')}catch(e){toast('檔案格式不對')}inp.value=''};
+  rd.readAsText(f);
+}
+function load2(){['purchases','sales','loans','adjusts'].forEach(k=>{if(!Array.isArray(S[k]))S[k]=[]});if(!S.cfg)S.cfg={}}
+
+/* ---------- 底部面板 ---------- */
+function openSheet(title,html){$('#shTitle').textContent=title;$('#shBody').innerHTML=html;$('#sheet').classList.remove('hidden');document.body.style.overflow='hidden';$('.panel').scrollTop=0}
+function closeSheet(){$('#sheet').classList.add('hidden');document.body.style.overflow=''}
+
+load();save();render();
+if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script>
+</body>
+</html>
