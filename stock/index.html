@@ -268,7 +268,7 @@ function fillPrice(sel,mode){
   recalc();
 }
 function autoGift(q){const row=q.parentNode,g=row.querySelector('.gq');if(!g||g.dataset.m)return;
-  const ch=$('#ch')?.value;if(ch!==undefined&&!isTeam(ch))return;
+  const ch=$('#ch')?.value;if(ch===undefined||!isTeam(ch))return;
   const n=Math.floor(num(q.value)/3);g.value=n||''}
 function refillAll(mode){$$('#li .li').forEach(row=>{const s=row.querySelector('.pid');if(s.value)fillPrice(s,mode)})}
 function readItems(mode){return $$('#li .li').map(row=>{const o={pid:row.querySelector('.pid').value,qty:num(row.querySelector('.qty').value)};const gq=row.querySelector('.gq');if(gq)o.gift=num(gq.value);const pr=row.querySelector('.pr');if(pr)o[mode==='buy'?'cost':'price']=num(pr.value);return o}).filter(i=>i.pid&&(i.qty>0||i.gift>0))}
@@ -328,7 +328,7 @@ function openBuy(id){
   const p=id?S.purchases.find(x=>x.id===id):{date:today(),loc:S.cfg.buyLoc||'cloud',tier:S.cfg.buyTier,items:[{}],gifts:[],mkt:[],exp:[],note:''};
   openSheet(id?'編輯進貨':'新增進貨',`
   <div class="row2"><div><label>日期</label><input id="dt" type="date" value="${p.date}"></div><div><label>放在</label>${locSel(p.loc)}</div></div><select id="tier" style="display:none">${tierOpts(p.tier,'buy')}</select>
-  <div class="sec"><div class="hd">進貨品項<button class="btn ghost sm" onclick="add('#li',liRow('buy'))">＋ 品項</button></div><div class="lihd"><span>產品</span><span>數量</span><span>贈品</span><span>進價</span><span></span></div><div id="li">${(p.items.length?p.items:[{}]).map(r=>liRow('buy',r)).join('')}</div><div class="hint">選產品後自動帶入你的進價；「贈品」欄會照買三送一自動算，會加進庫存但不算錢，也可以手動改</div></div>
+  <div class="sec"><div class="hd">進貨品項<button class="btn ghost sm" onclick="add('#li',liRow('buy'))">＋ 品項</button></div><div class="lihd"><span>產品</span><span>數量</span><span>贈品</span><span>進價</span><span></span></div><div id="li">${(p.items.length?p.items:[{}]).map(r=>liRow('buy',r)).join('')}</div><div class="hint">選產品後自動帶入你的進價；「贈品」欄填公司送的數量，會加進庫存但不算錢</div></div>
   <div class="sec"><div class="hd">🎁 其他贈品<button class="btn ghost sm" onclick="add('#gf',giftRow())">＋ 贈品</button></div><div id="gf">${(p.gifts||[]).map(giftRow).join('')}</div><div class="hint">不在上面品項裡的贈品記在這裡。選產品清單裡的也會進庫存；選「其他」（例如攪拌杯、小禮物）只記錄</div></div>
   <div class="sec"><div class="hd">📣 行銷紀錄<button class="btn ghost sm" onclick="add('#mk',kvRow({},'活動／廣告名稱'))">＋ 行銷</button></div><div id="mk">${(p.mkt||[]).map(r=>kvRow(r,'活動／廣告名稱')).join('')}</div></div>
   <div class="sec"><div class="hd">💸 其他支出<button class="btn ghost sm" onclick="add('#ex',kvRow({},'運費、包材…'))">＋ 支出</button></div><div id="ex">${(p.exp||[]).map(r=>kvRow(r,'運費、包材…')).join('')}</div></div>
