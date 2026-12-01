@@ -180,7 +180,7 @@ function calc(){
     (pu.gifts||[]).forEach(x=>{if(x.pid){const r=g(x.pid);r.gift+=num(x.qty);r[l]+=num(x.qty)}});
   });
   S.sales.forEach(s=>{const l=L(s.loc);s.items.forEach(i=>{const r=g(i.pid);r.out+=num(i.qty);r.gout+=num(i.gift);r[l]-=num(i.qty)+num(i.gift)})});
-  S.loans.forEach(lo=>{const l=L(lo.loc);lo.items.forEach(i=>{const r=g(i.pid),q=num(i.qty)-num(i.ret);r.lent+=q;r[l]-=q})});
+  S.loans.forEach(lo=>{const l=L(lo.loc);lo.items.forEach(i=>{const r=g(i.pid),q=num(i.qty)-num(i.ret);r.lent+=q;r[l]-=q;r['lent_'+l]=(r['lent_'+l]||0)+q})});
   S.adjusts.forEach(a=>{const r=g(a.pid);r.adj+=num(a.diff);r[L(a.loc)]+=num(a.diff)});
   (S.transfers||[]).forEach(t=>t.items.forEach(i=>{const r=g(i.pid);r[L(t.from)]-=num(i.qty);r[L(t.to)]+=num(i.qty)}));
   for(const k in m){const r=m[k];r.onhand=r.spot+r.cloud;r.avg=r.costQ?r.costS/r.costQ:(P(k)?.prices?.[S.cfg.buyTier]||0)}
@@ -198,7 +198,7 @@ function puTotals(pu){
 function S0half(){try{return JSON.parse(localStorage.getItem('jlx-bal-mode'))||'all'}catch(e){return'all'}}
 /* ---------- 導覽 ---------- */
 const TABS=[['stock','▤','庫存'],['buy','＋','進貨'],['sell','↗','出貨'],['loan','⇄','借貨'],['bal','＄','結算'],['set','⚙','設定']];
-let balM=today().slice(0,7),balH=S0half(),tab='stock',month=today().slice(0,7),stockMode='onhand',loanMode='open';
+let stockLoc='spot',balM=today().slice(0,7),balH=S0half(),tab='stock',month=today().slice(0,7),stockMode='onhand',loanMode='open';
 function renderNav(){$('#nav').innerHTML=TABS.map(([k,i,n])=>`<button class="${tab===k?'on':''}" onclick="go('${k}')"><b>${i}</b>${n}</button>`).join('')}
 function go(k){tab=k;render();window.scrollTo(0,0)}
 function render(){renderNav();({stock:vStock,buy:vBuy,sell:vSell,loan:vLoan,bal:vBal,set:vSet})[tab]();
@@ -209,49 +209,37 @@ function render(){renderNav();({stock:vStock,buy:vBuy,sell:vSell,loan:vLoan,bal:
 function vStock(){
   const m=calc();let on=0,lent=0,val=0,sp=0,cl=0;
   S.products.forEach(p=>{const r=m[p.id];on+=r.onhand;sp+=r.spot;cl+=r.cloud;lent+=r.lent;val+=Math.max(r.onhand+r.lent,0)*r.avg});
-  const list=S.products.filter(p=>stockMode==='all'||m[p.id].spot!==0||m[p.id].cloud!==0||m[p.id].lent!==0);
+  const L=stockLoc,isAll=L==='all';
+  const qOf=r=>isAll?r.spot+r.cloud+r.lent:r[L],lOf=r=>isAll?r.lent:(r['lent_'+L]||0);
+  const list=S.products.filter(p=>stockMode==='all'||qOf(m[p.id])!==0||lOf(m[p.id])!==0);
   $('#view').innerHTML=`
   <div class="stats" style="grid-template-columns:repeat(4,1fr)"><div class="stat"><span>現貨</span><b>${sp}</b></div><div class="stat"><span>雲倉</span><b>${cl}</b></div><div class="stat"><span>借出中</span><b>${lent}</b></div><div class="stat"><span>總數</span><b>${on+lent}</b></div></div>
-  <div class="bar"><div class="hint" style="flex:1">庫存成本（含借出） <b style="color:var(--ink);font-size:15px">${money(val)}</b></div><button class="btn ghost sm" onclick="openTransfer()">雲倉 ⇄ 現貨</button></div>
-  <div class="seg"><button class="${stockMode==='onhand'?'on':''}" onclick="stockMode='onhand';render()">有庫存的</button><button class="${stockMode==='all'?'on':''}" onclick="stockMode='all';render()">全部產品</button></div>
-  <div class="card">${list.length?list.map(p=>{const r=m[p.id];const low=p.alert&&r.onhand<=p.alert;return`
-    <div class="prod"><div class="nm"><b>${esc(p.name)}</b><small>進${r.in}${r.gift?`・進貨贈${r.gift}`:''}・出${r.out}${r.gout?`・送出贈${r.gout}`:''}${r.adj?`・盤點${r.adj>0?'+':''}${r.adj}`:''}${low?' <span class="tag w">該補貨了</span>':''}</small></div>
-    <div class="num ${r.spot<0?'low':''}"><b>${r.spot}</b><small>現貨</small></div>
-    <div class="num ${r.cloud<0?'low':''}"><b>${r.cloud}</b><small>雲倉</small></div>
-    ${r.lent?`<div class="num"><b style="color:var(--sage)">${r.lent}</b><small>借出</small></div>`:''}
-    <button class="btn ghost sm" onclick="openCount('${p.id}')">盤點</button></div>`}).join(''):'<div class="empty">目前沒有庫存<br>先到「進貨」記一筆吧</div>'}</div>
-  ${S.adjusts.length?`<h3>盤點紀錄</h3><div class="card">${[...S.adjusts].sort(byDate).slice(0,30).map(a=>`<div class="prod"><div class="nm"><b>${esc(pname(a.pid))}</b><small>${a.date}・${lname(a.loc)}${a.note?'・'+esc(a.note):''}</small></div><div class="num"><b style="color:${a.diff<0?'var(--warn)':'var(--sage)'}">${a.diff>0?'+':''}${a.diff}</b></div><button class="btn del sm" onclick="armDelete(this,()=>{S.adjusts=S.adjusts.filter(x=>x.id!=='${a.id}');save();render()})">刪除</button></div>`).join('')}</div>`:''}
-  ${S.transfers.length?`<h3>雲倉提貨／轉移紀錄</h3><div class="card">${[...S.transfers].sort(byDate).slice(0,30).map(t=>`<div class="prod"><div class="nm"><b>${lname(t.from)} → ${lname(t.to)}</b><small>${t.date}・${itemsText(t.items)}${t.note?'・'+esc(t.note):''}</small></div><button class="btn del sm" onclick="armDelete(this,()=>{S.transfers=S.transfers.filter(x=>x.id!=='${t.id}');save();render()})">刪除</button></div>`).join('')}</div>`:''}`;
+  <div class="seg">${[['spot','現貨'],['cloud','雲倉'],['all','總覽']].map(([k,n])=>`<button class="${L===k?'on':''}" onclick="stockLoc='${k}';render()">${n}</button>`).join('')}</div>
+  <div class="bar" style="justify-content:space-between"><span class="hint">庫存成本（含借出） <b style="color:var(--ink);font-size:15px">${money(val)}</b></span><label style="margin:0;display:flex;gap:6px;align-items:center;font-size:13px"><input type="checkbox" style="width:18px;height:18px" ${stockMode==='all'?'checked':''} onchange="stockMode=this.checked?'all':'onhand';render()">顯示全部產品</label></div>
+  <div class="card">${list.length?list.map(p=>{const r=m[p.id];const low=p.alert&&r.onhand<=p.alert;
+    if(isAll)return`<div class="prod"><div class="nm"><b>${esc(p.name)}</b>${low?'<small><span class="tag w">該補貨了</span></small>':''}</div>
+      <div class="num ${r.spot<0?'low':''}"><b>${r.spot}</b><small>現貨</small></div><div class="num ${r.cloud<0?'low':''}"><b>${r.cloud}</b><small>雲倉</small></div>${r.lent?`<div class="num"><b style="color:var(--sage)">${r.lent}</b><small>借出</small></div>`:''}<div class="num"><b>${r.spot+r.cloud+r.lent}</b><small>總數</small></div></div>`;
+    const q=r[L],le=r['lent_'+L]||0;
+    return`<div class="prod"><div class="nm"><b>${esc(p.name)}</b>${low?'<small><span class="tag w">該補貨了</span></small>':''}</div>
+    ${le?`<div class="num"><b style="color:var(--sage)">${le}</b><small>借出</small></div>`:''}
+    <div class="num ${q<0?'low':''}"><b>${q}</b><small>${lname(L)}</small></div>
+    <button class="btn ghost sm" onclick="openCount('${p.id}','${L}')">盤點</button></div>`}).join(''):`<div class="empty">${isAll?'目前沒有庫存':lname(L)+'目前沒有庫存'}<br>到「進貨」記一筆，選放在${isAll?'現貨或雲倉':lname(L)}</div>`}</div>
+  ${(()=>{const adj=S.adjusts.filter(a=>isAll||(a.loc||'spot')===L);return adj.length?`<h3>${isAll?'':lname(L)}盤點紀錄</h3><div class="card">${[...adj].sort(byDate).slice(0,30).map(a=>`<div class="prod"><div class="nm"><b>${esc(pname(a.pid))}</b><small>${a.date}・${lname(a.loc)}${a.note?'・'+esc(a.note):''}</small></div><div class="num"><b style="color:${a.diff<0?'var(--warn)':'var(--sage)'}">${a.diff>0?'+':''}${a.diff}</b></div><button class="btn del sm" onclick="armDelete(this,()=>{S.adjusts=S.adjusts.filter(x=>x.id!=='${a.id}');save();render()})">刪除</button></div>`).join('')}</div>`:''})()}`;
 }
-function openCount(pid){
-  const r=calc()[pid];
-  openSheet('盤點：'+pname(pid),`
-  <div class="card" style="margin:0"><div class="row2"><div><span class="hint">帳上現貨</span><div style="font-size:24px;font-weight:700">${r.spot}</div></div><div><span class="hint">帳上雲倉</span><div style="font-size:24px;font-weight:700">${r.cloud}</div></div></div>${r.lent?`<div class="hint" style="margin-top:4px">另外借出中 ${r.lent}（不用數）</div>`:''}</div>
-  <div class="row2"><div><label>現貨實際數量</label><input id="cnt" type="number" inputmode="numeric" value="${r.spot}"></div><div><label>雲倉實際數量</label><input id="cnt2" type="number" inputmode="numeric" value="${r.cloud}"></div></div>
+function openCount(pid,loc){
+  const r=calc()[pid];loc=loc==='cloud'?'cloud':'spot';const q=r[loc],le=r['lent_'+loc]||0;
+  openSheet(lname(loc)+'盤點：'+pname(pid),`
+  <div class="card" style="margin:0"><span class="hint">帳上${lname(loc)}</span><div style="font-size:26px;font-weight:700">${q}</div>${le?`<div class="hint">另外從${lname(loc)}借出 ${le}（不用數）</div>`:''}</div>
+  <label>${lname(loc)}實際數量</label><input id="cnt" type="number" inputmode="numeric" value="${q}">
   <label>日期</label><input id="cd" type="date" value="${today()}">
   <label>備註（例如：過期、破損、送人忘了記）</label><input id="cn">
-  <div class="acts"><button class="btn full" onclick="saveCount('${pid}',${r.spot},${r.cloud})">確認盤點</button></div>`);
+  <div class="acts"><button class="btn full" onclick="saveCount('${pid}','${loc}',${q})">確認盤點</button></div>`);
 }
-function saveCount(pid,sp,cl){
-  const d1=num($('#cnt').value)-sp,d2=num($('#cnt2').value)-cl,date=$('#cd').value||today(),note=$('#cn').value.trim();
-  if(!d1&&!d2){closeSheet();toast('數量相符 ✓');return}
-  if(d1)S.adjusts.push({id:uid(),date,pid,diff:d1,loc:'spot',note});
-  if(d2)S.adjusts.push({id:uid(),date,pid,diff:d2,loc:'cloud',note});
-  save();closeSheet();render();toast('已調整盤點差額');
-}
-function openTransfer(){
-  openSheet('雲倉 ⇄ 現貨',`
-  <div class="row2"><div><label>從</label>${locSel('cloud','tf')}</div><div><label>到</label>${locSel('spot','tt')}</div></div>
-  <label>日期</label><input id="dt" type="date" value="${today()}">
-  <div class="sec"><div class="hd">品項<button class="btn ghost sm" onclick="add('#li',liRow('loan'))">＋ 品項</button></div><div id="li">${liRow('loan')}</div><div class="hint">例如從雲倉提貨到手上，總數不變</div></div>
-  <label>備註</label><input id="nt">
-  <div class="acts"><button class="btn" onclick="saveTransfer()">儲存</button></div>`);
-}
-function saveTransfer(){
-  const from=$('#tf').value,to=$('#tt').value;if(from===to){toast('從哪裡和到哪裡要不同');return}
-  const items=readItems('loan');if(!items.length){toast('至少要填一個品項');return}
-  S.transfers.push({id:uid(),date:$('#dt').value||today(),from,to,items,note:$('#nt').value.trim()});
-  save();closeSheet();render();toast('已轉移');
+function saveCount(pid,loc,sys){
+  const d=num($('#cnt').value)-sys;
+  if(!d){closeSheet();toast('數量相符 ✓');return}
+  S.adjusts.push({id:uid(),date:$('#cd').value||today(),pid,diff:d,loc,note:$('#cn').value.trim()});
+  save();closeSheet();render();toast(`已調整 ${d>0?'+':''}${d}`);
 }
 
 /* ---------- 品項列 ---------- */
