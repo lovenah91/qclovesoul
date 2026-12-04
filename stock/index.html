@@ -148,7 +148,7 @@ function seed(){
 function load(){
   try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){S=null}
   if(!S||!S.products)S=seed();
-  ['purchases','sales','loans','adjusts','tiers','products','transfers','rets'].forEach(k=>{if(!Array.isArray(S[k]))S[k]=[]});
+  ['purchases','sales','loans','adjusts','tiers','products','transfers','rets','swaps'].forEach(k=>{if(!Array.isArray(S[k]))S[k]=[]});
   if(!S.cfg)S.cfg={};
   const RN={'髮樂體':'法樂蓬','髮樂蓬':'法樂蓬','髮樂養':'法樂養','髮樂菈':'法樂原液','髮樂原液':'法樂原液'};S.products.forEach(p=>{if(RN[p.name])p.name=RN[p.name]});
   const BK={'法樂蓬體驗包':'法樂蓬','法樂養髮原液':'法樂養','法樂蓬洗髮露':'法樂原液','纖飄錠':'纖飄飲'};S.products.forEach(p=>{if(BK[p.name])p.name=BK[p.name]});
@@ -191,6 +191,7 @@ function calc(){
   S.sales.forEach(s=>{const l=L(s.loc);s.items.forEach(i=>{const r=g(i.pid);r.out+=num(i.qty);r.gout+=num(i.gift);r[l]-=num(i.qty)+num(i.gift)})});
   S.loans.forEach(lo=>{const l=L(lo.loc);lo.items.forEach(i=>{const r=g(i.pid),q=num(i.qty)-num(i.ret);if(lo.dir==='in'){r.borrow=(r.borrow||0)+q;r[l]+=q;return}r.lent+=q;r[l]-=q;r['lent_'+l]=(r['lent_'+l]||0)+q})});
   S.adjusts.forEach(a=>{const r=g(a.pid);r.adj+=num(a.diff);r[L(a.loc)]+=num(a.diff)});
+  (S.swaps||[]).forEach(x=>{const l=L(x.loc);(x.inItems||[]).forEach(i=>{g(i.pid)[l]+=num(i.qty)});(x.outItems||[]).forEach(i=>{g(i.pid)[l]-=num(i.qty)})});
   (S.rets||[]).forEach(x=>{const l=L(x.loc),sg=x.dir==='out'?-1:1;x.items.forEach(i=>{g(i.pid)[l]+=sg*num(i.qty)})});
   (S.transfers||[]).forEach(t=>t.items.forEach(i=>{const r=g(i.pid);r[L(t.from)]-=num(i.qty);r[L(t.to)]+=num(i.qty)}));
   for(const k in m){const r=m[k];r.onhand=r.spot+r.cloud;r.avg=r.costQ?r.costS/r.costQ:(P(k)?.prices?.[S.cfg.buyTier]||0)}
@@ -355,10 +356,31 @@ function vSell(){
   const bl=list.filter(s=>s.channel!==FAM);const amt=bl.reduce((a,s)=>a+s.items.reduce((b,i)=>b+i.qty*i.price,0),0);const cm=calc();const cost=bl.reduce((a,s)=>a+s.items.reduce((b,i)=>b+i.qty*(cm[i.pid]?.avg||0),0),0);
   $('#view').innerHTML=`
   <div class="bar"><input type="month" value="${month}" onchange="month=this.value;render()"></div>
-  <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:12px"><button class="btn" onclick="openSell()">＋ 出貨</button><button class="btn sage" onclick="openLoan('','out')">＋ 別人借貨</button><button class="btn sage" onclick="openPick('in')">＋ 我還貨</button></div>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px"><button class="btn" onclick="openSell()">＋ 出貨</button><button class="btn sage" onclick="openSwap()">＋ 換貨</button><button class="btn sage" onclick="openLoan('','out')">＋ 別人借貨</button><button class="btn sage" onclick="openPick('in')">＋ 我還貨</button></div>
   <div class="stats"><div class="stat"><span>出貨件數</span><b>${qty}</b></div><div class="stat"><span>銷售金額</span><b style="font-size:15px">${money(amt)}</b></div><div class="stat"><span>估計毛利</span><b style="font-size:15px">${money(amt-cost)}</b></div></div>
   ${list.length?list.map(s=>`<div class="card rec" onclick="openSell('${s.id}')"><div class="top"><b>${s.date}</b><span class="money">${money(s.items.reduce((b,i)=>b+i.qty*i.price,0))}</span></div><div><span class="tag t">${esc(s.channel)}</span><span class="tag">${esc(tname(s.tier))}</span><span class="tag">${lname(s.loc)}</span>${s.who?`<span class="tag">${esc(s.who)}</span>`:''}${s.paid?'<span class="tag">已收款</span>':'<span class="tag w">未收款</span>'}</div><div class="items">${s.items.map(i=>`${esc(pname(i.pid))}×${i.qty}${num(i.gift)?`<span style="color:var(--sage)">（贈${i.gift}）</span>`:''}`).join('、')}</div></div>`).join(''):'<div class="empty">這個月還沒有出貨紀錄</div>'}
+  ${(()=>{const sw=S.swaps.filter(x=>inMonth(x.date)).sort(byDate);return sw.length?`<h3>換貨</h3>${sw.map(x=>`<div class="card rec" onclick="openSwap('${x.id}')"><div class="top"><b>${x.date}</b><span class="tag t">${lname(x.loc)}</span></div>${x.who?`<div><span class="tag">${esc(x.who)}</span></div>`:''}<div class="items">⬅ 換回來：${itemsText(x.inItems)||'—'}</div><div class="items">➡ 換出去：${itemsText(x.outItems)||'—'}</div>${x.note?`<div class="hint">${esc(x.note)}</div>`:''}</div>`).join('')}`:''})()}
   <p class="hint" style="text-align:center"><a href="#" onclick="month='';render();return false" style="color:var(--mute)">看全部月份</a></p>`;
+}
+function openSwap(id){
+  const x=id?S.swaps.find(r=>r.id===id):{date:today(),who:'',loc:'spot',inItems:[{}],outItems:[{}],note:''};
+  const names=[...new Set([...S.sales,...S.loans,...S.swaps].map(r=>r.who).filter(Boolean))];
+  openSheet(id?'編輯換貨':'新增換貨',`
+  <div class="row2"><div><label>日期</label><input id="dt" type="date" value="${x.date}"></div><div><label>跟誰換</label><input id="who" list="wl4" value="${esc(x.who)}" placeholder="名字（選填）"><datalist id="wl4">${names.map(n=>`<option value="${esc(n)}">`).join('')}</datalist></div></div>
+  <label>現貨或雲倉</label>${locSel(x.loc)}
+  <div class="sec"><div class="hd">⬅ 換回來（庫存增加）<button class="btn ghost sm" onclick="add('#li',liRow('loan'))">＋ 品項</button></div><div id="li">${(x.inItems.length?x.inItems:[{}]).map(r=>liRow('loan',r)).join('')}</div></div>
+  <div class="sec"><div class="hd">➡ 換出去（庫存減少）<button class="btn ghost sm" onclick="add('#lo',liRow('loan'))">＋ 品項</button></div><div id="lo">${(x.outItems.length?x.outItems:[{}]).map(r=>liRow('loan',r)).join('')}</div></div>
+  <div class="hint" style="margin-top:6px">換貨只動庫存，不算銷售、不算成本。有補差額可以寫在備註</div>
+  <label>備註</label><input id="nt" value="${esc(x.note)}">
+  <div class="acts">${id?`<button class="btn del" onclick="armDelete(this,()=>{S.swaps=S.swaps.filter(r=>r.id!=='${id}');save();closeSheet();render()})">刪除</button>`:''}<button class="btn" onclick="saveSwap('${id||''}')">儲存</button></div>`);
+}
+function saveSwap(id){
+  const rd=sel=>$$(sel+' .li').map(row=>({pid:row.querySelector('.pid').value,qty:num(row.querySelector('.qty').value)})).filter(i=>i.pid&&i.qty>0);
+  const inItems=rd('#li'),outItems=rd('#lo');
+  if(!inItems.length&&!outItems.length){toast('至少要填一個品項');return}
+  const o={id:id||uid(),date:$('#dt').value||today(),who:$('#who').value.trim(),loc:$('#loc').value,inItems,outItems,note:$('#nt').value.trim()};
+  if(id)S.swaps=S.swaps.map(r=>r.id===id?o:r);else S.swaps.push(o);
+  save();closeSheet();render();toast('已儲存換貨');
 }
 function openSell(id){
   const s=id?S.sales.find(x=>x.id===id):{date:today(),channel:CHANNELS[0],loc:'spot',who:'',tier:(S.tiers.find(x=>x.kind==='team')||{}).id||S.cfg.sellTier,items:[{}],note:''};
@@ -531,7 +553,7 @@ function saveMeta(){try{localStorage.setItem(MK,JSON.stringify(meta))}catch(e){}
 const sameTs=(a,b)=>!!a&&!!b&&Date.parse(a)===Date.parse(b);
 const SYNC_TXT={off:'☁ 未登入雲端',saving:'☁ 同步中…',ok:'☁ 已同步',err:'☁ 同步失敗，稍後再試',offline:'☁ 離線中，連線後會同步',nolib:'☁ 雲端未載入'};
 function setSync(st){syncState=st;const e=$('#sync');if(e){e.textContent=SYNC_TXT[st]||'';e.className='sync '+st}if(tab==='set')render()}
-function isEmptyLocal(){return['purchases','sales','loans','adjusts','rets'].every(k=>!(S[k]||[]).length)}
+function isEmptyLocal(){return['purchases','sales','loans','adjusts','rets','swaps'].every(k=>!(S[k]||[]).length)}
 function countsText(d){return`進貨 ${(d.purchases||[]).length}・出貨 ${(d.sales||[]).length}・借貨 ${(d.loans||[]).length}・盤點 ${(d.adjusts||[]).length} 筆`}
 async function initSync(){
   if(!window.supabase){setSync('nolib');return}
@@ -653,7 +675,7 @@ function importData(inp){
   rd.onload=()=>{try{const d=JSON.parse(rd.result);if(!d.products||!d.tiers)throw 0;S=d;load2();save();render();toast('已匯入備份')}catch(e){toast('檔案格式不對')}inp.value=''};
   rd.readAsText(f);
 }
-function load2(){['purchases','sales','loans','adjusts','transfers','rets'].forEach(k=>{if(!Array.isArray(S[k]))S[k]=[]});if(!S.cfg)S.cfg={}}
+function load2(){['purchases','sales','loans','adjusts','transfers','rets','swaps'].forEach(k=>{if(!Array.isArray(S[k]))S[k]=[]});if(!S.cfg)S.cfg={}}
 
 /* ---------- 底部面板 ---------- */
 function openSheet(title,html){$('#shTitle').textContent=title;$('#shBody').innerHTML=html;$('#sheet').classList.remove('hidden');document.body.style.overflow='hidden';$('.panel').scrollTop=0}
